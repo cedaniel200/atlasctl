@@ -64,6 +64,7 @@ editan a mano.
 
 ## Dónde ir
 
+- Estándar de calidad de prompt: [`prompt-standards.md`](prompt-standards.md)
 - Extender el arnés: [`extending.md`](extending.md)
 - Actualizar un proyecto: [`../../../docs/harness/es/UPDATE.md`](../../../docs/harness/es/UPDATE.md)
 - Inicio rápido: [`../../../docs/harness/es/QUICKSTART.md`](../../../docs/harness/es/QUICKSTART.md)
