@@ -242,7 +242,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 
 	var artifacts []plan.Generated
 	if strategy != nil {
-		artifacts, err = strategy.Artifacts(host.Input{Snapshot: selection.Snapshot, Bundles: selection.IDs})
+		artifacts, err = strategy.Artifacts(host.Input{Snapshot: selection.Snapshot, Bundles: selection.IDs, OptionalAgents: st.OptionalAgents})
 		if err != nil {
 			return Result{}, err
 		}
