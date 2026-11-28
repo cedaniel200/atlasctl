@@ -14,6 +14,10 @@ func sampleState(t *testing.T) *State {
 	return &State{
 		SchemaVersion: SchemaVersion,
 		EngineVersion: "0.6.0",
+		Name:          "demo",
+		Description:   "Demo project",
+		Domain:        "Testing",
+		BasePackage:   "example.com/demo",
 		Bundles:       []string{"dev"},
 		Setup:         Setup{Complete: false, Pending: []string{"docs", "decisions"}},
 		Host: Host{

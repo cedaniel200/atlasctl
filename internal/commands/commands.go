@@ -193,6 +193,10 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	selection.Snapshot, err = resolvePlaceholders(project, selection.Snapshot, st)
+	if err != nil {
+		return Result{}, err
+	}
 
 	var artifacts []plan.Generated
 	if strategy != nil {
