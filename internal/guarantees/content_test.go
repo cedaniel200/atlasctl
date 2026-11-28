@@ -138,3 +138,82 @@ qa:
   health_path: "N/A"
   metrics_path: "N/A"
 `
+
+// TestEmbeddedBundleAdoptsUnknownStack covers the KMP-style case: a project
+// with no supported stack marker must still start, declare the stack as TBD,
+// and leave a pending profile that a real profile can replace on apply.
+func TestEmbeddedBundleAdoptsUnknownStack(t *testing.T) {
+	project := t.TempDir()
+	writeFile(t, project, "build.gradle.kts", "")
+	writeFile(t, project, "src/Main.kt", "fun main() {}\n")
+
+	result, err := commands.Adopt(commands.Request{
+		Project: project,
+		Answers: setup.Answers{
+			Host:        "opencode",
+			Name:        "kmp-app",
+			Description: "KMP app",
+			Domain:      "Mobile",
+			BasePackage: "com.example.kmp",
+			Docs:        "docs",
+			NoDecisions: true,
+			Bundles:     []string{"dev"},
+		},
+		Getenv:      func(string) string { return "" },
+		Catalog:     i18n.New(i18n.English),
+		CLILanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("Adopt() error = %v", err)
+	}
+	if result.SeededProfile != "created" {
+		t.Errorf("SeededProfile = %q, want created", result.SeededProfile)
+	}
+	agents := readProjectFile(t, project, "AGENTS.md")
+	if !strings.Contains(agents, "- **Stack:** TBD") {
+		t.Errorf("AGENTS.md does not declare the stack as TBD")
+	}
+	if strings.Contains(agents, "{{") {
+		t.Errorf("AGENTS.md has unresolved markers")
+	}
+	if !stackIsPending(t, project) {
+		t.Error("stack is not pending after adopting an unknown stack")
+	}
+
+	writeFile(t, project, ".atlas/profiles/unknown.yaml", `name: kmp
+stack:
+  language: "Kotlin"
+  runtime: "JVM"
+  package_manager: "Gradle"
+commands:
+  test: "./gradlew test"
+`)
+	if _, err := commands.Apply(commands.ApplyRequest{Project: project}); err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+	agents = readProjectFile(t, project, "AGENTS.md")
+	if !strings.Contains(agents, "Kotlin") || !strings.Contains(agents, "./gradlew test") {
+		t.Error("apply did not render the real profile")
+	}
+	if got := readProjectFile(t, project, "src/Main.kt"); got != "fun main() {}\n" {
+		t.Errorf("adopter source = %q, want it untouched", got)
+	}
+	if stackIsPending(t, project) {
+		t.Error("stack is still pending after applying the real profile")
+	}
+}
+
+func stackIsPending(t *testing.T, project string) bool {
+	t.Helper()
+	report, err := commands.Check(commands.CheckRequest{Project: project})
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	for _, item := range report.Setup {
+		if item.ID == setup.PendingStack {
+			return item.Pending
+		}
+	}
+	t.Fatalf("check does not report the stack")
+	return false
+}

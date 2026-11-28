@@ -9,6 +9,7 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/placeholders"
 	"github.com/cedaniel200/atlasctl/internal/plan"
 	"github.com/cedaniel200/atlasctl/internal/profile"
+	"github.com/cedaniel200/atlasctl/internal/setup"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
@@ -92,6 +93,63 @@ func placeholderContext(project string, snapshot *content.Snapshot, st state.Sta
 		context.ProfileLoaded = true
 	}
 	return context, nil
+}
+
+// projectProfile reads the profile stored at the project's profile path.
+func projectProfile(project, profileID string) (profile.Data, bool) {
+	if profileID == "" {
+		return profile.Data{}, false
+	}
+	relative, err := ProfilePath(profileID)
+	if err != nil {
+		return profile.Data{}, false
+	}
+	loaded, exists, err := profile.Load(filepath.Join(project, filepath.FromSlash(relative)))
+	if err != nil || !exists {
+		return profile.Data{}, false
+	}
+	return loaded, true
+}
+
+// stackValue renders the stack declared by the project profile for check. The
+// pending fallback has language TBD, so it reports TBD instead of the profile
+// id.
+func stackValue(project string, st *state.State) string {
+	loaded, ok := projectProfile(project, st.Profile)
+	if !ok {
+		return st.Profile
+	}
+	language := strings.TrimSpace(loaded.Stack["language"])
+	if language == "" || language == "TBD" || language == "N/A" {
+		return language
+	}
+	runtime := strings.TrimSpace(loaded.Stack["runtime"])
+	if runtime == "" || runtime == "TBD" || runtime == "N/A" {
+		return language
+	}
+	return language + " · " + runtime
+}
+
+// settleStackPending clears the stack pending flag when the project profile
+// declares a real stack language. The fallback profile keeps it pending, so a
+// later apply with a real profile is the exit path.
+func settleStackPending(project string, st *state.State) {
+	loaded, ok := projectProfile(project, st.Profile)
+	if !ok {
+		return
+	}
+	language := strings.TrimSpace(loaded.Stack["language"])
+	if language == "" || language == "TBD" || language == "N/A" {
+		return
+	}
+	pending := make([]string, 0, len(st.Setup.Pending))
+	for _, id := range st.Setup.Pending {
+		if id != setup.PendingStack {
+			pending = append(pending, id)
+		}
+	}
+	st.Setup.Pending = pending
+	st.Setup.Complete = len(pending) == 0
 }
 
 // ownedContent extracts the project-context template from the snapshot. It is

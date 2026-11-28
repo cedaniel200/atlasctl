@@ -81,6 +81,7 @@ func cliState(t *testing.T, project string) *state.State {
 
 func TestCreateWithAllFlagsViaCLI(t *testing.T) {
 	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
 		"--host", "opencode", "--name", "demo", "--description", "Demo project",
@@ -123,7 +124,7 @@ func TestCreateLeavesPendingAndSucceedsViaCLI(t *testing.T) {
 	if written.Setup.Complete {
 		t.Error("setup complete, want pending")
 	}
-	want := []string{"language", "docs", "decisions", "bundles", "description", "domain", "package"}
+	want := []string{"stack", "language", "docs", "decisions", "bundles", "description", "domain", "package"}
 	if got := written.Setup.Pending; len(got) != len(want) {
 		t.Errorf("pending = %v, want %v", got, want)
 	}
@@ -159,6 +160,7 @@ func TestCreateConflictingFlagsIsUsageViaCLI(t *testing.T) {
 
 func TestCreateInteractiveViaCLI(t *testing.T) {
 	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
 	input := "opencode\nes\n\nDemo project\nTesting\nN/A\ndocs\n\ndev\n"
 	_, _, code := runProjectInteractive(t, project, input, "create")
 	if code != ExitOK {
