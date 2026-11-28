@@ -8,6 +8,7 @@ instruction set and the engine generates the adapter each tool needs.
 | Role | File | Purpose |
 |---|---|---|
 | `analyst` | `analyst.md` | Analysis and planning (OpenSpec) |
+| `researcher` | `researcher.md` | External facts and evidence before and during analysis |
 | `engineer` | `engineer.md` | Implementation (TDD) |
 | `reviewer` | `reviewer.md` | Read-only code review |
 | `qa-analyst` | `qa-analyst.md` | Functional testing |
@@ -18,8 +19,9 @@ instruction set and the engine generates the adapter each tool needs.
 ## Optional roles
 
 Optional roles are marked with `<!-- optional-role -->`. Their files stay in this directory and are
-not part of the delivery cycle; they are invoked when needed. Selection and activation in 0.6 are
-TBD: do not claim that the engine asks for them if it does not. Codex has no subagents.
+not part of the delivery cycle; they are invoked when needed. The bundle declares them in
+`bundle.json` (`optional_roles`) and the engine renders only the ones listed in
+`state.optional_agents`; the six core roles render always. Codex has no subagents.
 
 ## Naming
 
