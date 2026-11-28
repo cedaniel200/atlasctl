@@ -95,8 +95,10 @@ func Resolve(request Request) (Result, error) {
 	if err := resolveProjectData(request, &resolved, pending); err != nil {
 		return Result{}, err
 	}
-	resolved.Profile = resolveProfile(request)
-	if resolved.Profile != "" && len(resolved.Stacks) == 0 {
+	resolved.Profile = resolveProfile(request, pending)
+	if pending[PendingStack] {
+		resolved.Stacks = nil
+	} else if resolved.Profile != "" && len(resolved.Stacks) == 0 {
 		resolved.Stacks = []string{resolved.Profile}
 	}
 	if err := resolveDocs(request, &resolved, pending); err != nil {
@@ -216,14 +218,25 @@ func resolveLanguage(request Request, resolved *state.State, pending map[string]
 	return nil
 }
 
-func resolveProfile(request Request) string {
+func resolveProfile(request Request, pending map[string]bool) string {
 	if request.Answers.Profile != "" {
+		delete(pending, PendingStack)
 		return request.Answers.Profile
 	}
 	if request.Existing != nil && request.Existing.Profile != "" {
+		if request.Existing.Profile != FallbackProfile {
+			delete(pending, PendingStack)
+		}
 		return request.Existing.Profile
 	}
-	return detectProfile(request.Project)
+	if id := detectProfile(request.Project); id != "" {
+		delete(pending, PendingStack)
+		return id
+	}
+	// No supported marker: start with a pending profile so the content can
+	// render TBD instead of failing on a stack marker.
+	pending[PendingStack] = true
+	return FallbackProfile
 }
 
 func resolveSpecEngine(project string, existing *state.State) state.SpecEngine {

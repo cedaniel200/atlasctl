@@ -2,6 +2,11 @@ package setup
 
 import "strings"
 
+// FallbackProfile is the profile identifier used when no supported stack
+// marker exists. It is a pending profile, not a detected stack: its values are
+// TBD until the adopter writes the real profile.
+const FallbackProfile = "unknown"
+
 // ProfileProposal is a detected stack profile and the evidence that justifies
 // it. Unknown values are explicit TBD or N/A; detection never guesses commands.
 type ProfileProposal struct {
@@ -50,6 +55,22 @@ func proposal(id string, evidence []string, language, runtime, packageManager st
 		Language:       language,
 		Runtime:        runtime,
 		PackageManager: packageManager,
+		Source:         "TBD",
+		Tests:          "TBD",
+	}
+}
+
+// FallbackProposal is the pending profile for a project without a supported
+// stack marker. It never names a language or a toolchain: every value is TBD
+// so the harness can start and the adopter can fill it in.
+func FallbackProposal() ProfileProposal {
+	return ProfileProposal{
+		ID:             FallbackProfile,
+		Evidence:       []string{"no supported stack marker"},
+		Description:    "Profile pending: no supported stack marker was found. Fill stack, structure and commands before relying on them.",
+		Language:       "TBD",
+		Runtime:        "TBD",
+		PackageManager: "TBD",
 		Source:         "TBD",
 		Tests:          "TBD",
 	}

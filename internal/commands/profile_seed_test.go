@@ -11,7 +11,7 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
-const stackSnapshotAgents = "# {{PROJECT_NAME}}\n\n{{STACK_SUMMARY}}\n\n{{STACKS_TABLE}}\n\n{{TEST_COMMAND}}\n"
+const stackSnapshotAgents = "# {{PROJECT_NAME}}\n\n- **Stack:** {{STACK_SUMMARY}}\n\n{{STACKS_TABLE}}\n\n{{TEST_COMMAND}}\n"
 
 func stackSnapshot(t *testing.T) string {
 	t.Helper()
@@ -133,17 +133,104 @@ func TestCreateDoesNotSeedWithExplicitProfile(t *testing.T) {
 	}
 }
 
-func TestCreateWithoutDetectedProfileKeepsFailingOnStackMarker(t *testing.T) {
+func TestCreateWithUnknownStackSeedsPendingProfile(t *testing.T) {
 	project := t.TempDir()
 	req := request(t, project, fullStackAnswers())
 	req.Snapshot = stackSnapshot(t)
 
-	_, err := Create(req)
-	if err == nil || !strings.Contains(err.Error(), "STACK_SUMMARY") {
-		t.Fatalf("Create() error = %v, want the missing stack marker", err)
+	result, err := Create(req)
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
 	}
-	if _, statErr := os.Stat(filepath.Join(project, ".atlas", "profiles")); !os.IsNotExist(statErr) {
-		t.Errorf("a profile was invented without a detected stack: %v", statErr)
+	if result.SeededProfile != "created" {
+		t.Errorf("SeededProfile = %q, want created", result.SeededProfile)
+	}
+	written := readState(t, project)
+	if written.Profile != setup.FallbackProfile {
+		t.Errorf("profile = %q, want the pending fallback", written.Profile)
+	}
+	if !hasPending(written.Setup.Pending, setup.PendingStack) {
+		t.Errorf("pending = %v, want stack", written.Setup.Pending)
+	}
+	profile := readProjectFile(t, project, ".atlas/profiles/unknown.yaml")
+	for _, want := range []string{"name: unknown", `language: "TBD"`, `test: "TBD"`} {
+		if !strings.Contains(profile, want) {
+			t.Errorf("profile = %q, want %q", profile, want)
+		}
+	}
+	agents := readProjectFile(t, project, "AGENTS.md")
+	if !strings.Contains(agents, "# demo") || !strings.Contains(agents, "TBD") {
+		t.Errorf("AGENTS.md = %q, want the project name and TBD stack", agents)
+	}
+	if strings.Contains(agents, "{{") {
+		t.Errorf("AGENTS.md has unresolved markers: %q", agents)
+	}
+	if strings.Contains(agents, "| `unknown` |") {
+		t.Error("AGENTS.md invented a stack row for the pending profile")
+	}
+}
+
+func hasPending(pending []string, id string) bool {
+	for _, value := range pending {
+		if value == id {
+			return true
+		}
+	}
+	return false
+}
+
+func TestAdoptUnknownStackAndApplyRealProfile(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "build.gradle.kts", "")
+	writeProjectFile(t, project, "src/Main.kt", "fun main() {}\n")
+	snapshot := stackSnapshot(t)
+
+	req := request(t, project, fullStackAnswers())
+	req.Snapshot = snapshot
+	result, err := Adopt(req)
+	if err != nil {
+		t.Fatalf("Adopt() error = %v", err)
+	}
+	if result.SeededProfile != "created" {
+		t.Errorf("SeededProfile = %q, want created", result.SeededProfile)
+	}
+	agents := readProjectFile(t, project, "AGENTS.md")
+	if !strings.Contains(agents, "- **Stack:** TBD") {
+		t.Errorf("AGENTS.md = %q, want the stack as TBD", agents)
+	}
+	if strings.Contains(agents, "{{") {
+		t.Errorf("AGENTS.md has unresolved markers: %q", agents)
+	}
+
+	const realProfile = `name: kmp
+stack:
+  language: "Kotlin"
+  runtime: "JVM"
+  package_manager: "Gradle"
+structure:
+  source: "src/main/kotlin"
+  tests: "src/test/kotlin"
+commands:
+  test: "./gradlew test"
+`
+	writeProjectFile(t, project, ".atlas/profiles/unknown.yaml", realProfile)
+	if _, err := Apply(ApplyRequest{Project: project, Snapshot: snapshot}); err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+
+	agents = readProjectFile(t, project, "AGENTS.md")
+	if !strings.Contains(agents, "Kotlin") || !strings.Contains(agents, "./gradlew test") {
+		t.Errorf("AGENTS.md = %q, want the real profile", agents)
+	}
+	if got := readProjectFile(t, project, "src/Main.kt"); got != "fun main() {}\n" {
+		t.Errorf("adopter source = %q, want it untouched", got)
+	}
+	if got := readProjectFile(t, project, ".atlas/profiles/unknown.yaml"); got != realProfile {
+		t.Error("apply changed the profile written by the adopter")
+	}
+	written := readState(t, project)
+	if hasPending(written.Setup.Pending, setup.PendingStack) {
+		t.Errorf("pending = %v, want stack resolved by the real profile", written.Setup.Pending)
 	}
 }
 
