@@ -89,6 +89,30 @@ func parseSetupArgs(args []string) (setup.Answers, string, *usageError) {
 			answers.NoDocs = true
 		case arg == "--no-decisions":
 			answers.NoDecisions = true
+		case matchesFlag(arg, "--name"):
+			value, next, err := flagValue(args, index, "--name")
+			if err != nil {
+				return answers, snapshot, err
+			}
+			answers.Name, index = value, next
+		case matchesFlag(arg, "--description"):
+			value, next, err := flagValue(args, index, "--description")
+			if err != nil {
+				return answers, snapshot, err
+			}
+			answers.Description, index = value, next
+		case matchesFlag(arg, "--domain"):
+			value, next, err := flagValue(args, index, "--domain")
+			if err != nil {
+				return answers, snapshot, err
+			}
+			answers.Domain, index = value, next
+		case matchesFlag(arg, "--package"):
+			value, next, err := flagValue(args, index, "--package")
+			if err != nil {
+				return answers, snapshot, err
+			}
+			answers.BasePackage, index = value, next
 		case matchesFlag(arg, "--host"):
 			value, next, err := flagValue(args, index, "--host")
 			if err != nil {

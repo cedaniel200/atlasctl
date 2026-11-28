@@ -210,3 +210,19 @@ commands:
 		t.Errorf("owned content = %q, want it untouched", got)
 	}
 }
+
+func TestCreateWithIncompleteIdentityFailsOnFirstMarker(t *testing.T) {
+	snapshot := t.TempDir()
+	writeProjectFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
+	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{ONE_LINE_DESCRIPTION}}\n")
+	project := t.TempDir()
+	req := request(project, setup.Answers{Host: "opencode"})
+	req.Snapshot = snapshot
+	_, err := Create(req)
+	if err == nil || !strings.Contains(err.Error(), "ONE_LINE_DESCRIPTION") || !strings.Contains(err.Error(), "AGENTS.md") {
+		t.Fatalf("Create() error = %v, want the missing identity marker", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(project, "AGENTS.md")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("AGENTS.md was written: %v", statErr)
+	}
+}

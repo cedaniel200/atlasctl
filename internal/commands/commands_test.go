@@ -65,7 +65,10 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 		t.Fatalf("Create() error = %v", err)
 	}
 
-	wantPending := []string{setup.PendingHost, setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles}
+	wantPending := []string{
+		setup.PendingHost, setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles,
+		setup.PendingDescription, setup.PendingDomain, setup.PendingPackage,
+	}
 	if !reflect.DeepEqual(result.Pending, wantPending) {
 		t.Errorf("pending = %v, want %v", result.Pending, wantPending)
 	}
@@ -79,6 +82,9 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 	written := readState(t, project)
 	if written.Setup.Complete || !reflect.DeepEqual(written.Setup.Pending, wantPending) {
 		t.Errorf("state setup = %+v, want pending %v", written.Setup, wantPending)
+	}
+	if written.Name != filepath.Base(project) || written.Description != "" || written.Domain != "" || written.BasePackage != "" {
+		t.Errorf("identity = %q/%q/%q/%q, want name and pending values", written.Name, written.Description, written.Domain, written.BasePackage)
 	}
 	if written.Host.ID != "" {
 		t.Errorf("host = %q, want empty", written.Host.ID)
@@ -107,6 +113,10 @@ func TestCreateWithAllFlags(t *testing.T) {
 	project := t.TempDir()
 	req := request(project, setup.Answers{
 		Host:        "opencode",
+		Name:        "demo",
+		Description: "Demo project",
+		Domain:      "Testing",
+		BasePackage: "N/A",
 		Docs:        "docs",
 		NoDecisions: true,
 		Bundles:     []string{"dev"},
@@ -153,13 +163,20 @@ func TestCreateResumesFromPending(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first Create() error = %v", err)
 	}
-	wantPending := []string{setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles}
+	wantPending := []string{
+		setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles,
+		setup.PendingDescription, setup.PendingDomain, setup.PendingPackage,
+	}
 	if !reflect.DeepEqual(first.Pending, wantPending) {
 		t.Fatalf("first pending = %v, want %v", first.Pending, wantPending)
 	}
 	agents := readProjectFile(t, project, "AGENTS.md")
 
 	secondRequest := request(project, setup.Answers{
+		Name:        "demo",
+		Description: "Demo project",
+		Domain:      "Testing",
+		BasePackage: "N/A",
 		Docs:        "docs",
 		NoDecisions: true,
 		Bundles:     []string{"dev"},
@@ -240,6 +257,10 @@ func TestAdoptRespectsExistingDocs(t *testing.T) {
 
 	req := request(project, setup.Answers{
 		Host:        "opencode",
+		Name:        "demo",
+		Description: "Demo project",
+		Domain:      "Testing",
+		BasePackage: "N/A",
 		NoDecisions: true,
 		Bundles:     []string{"dev"},
 	})
@@ -427,6 +448,10 @@ func TestApplyUpdatesContentAndKeepsConfiguration(t *testing.T) {
 	project := t.TempDir()
 	createRequest := request(project, setup.Answers{
 		Host:        "opencode",
+		Name:        "demo",
+		Description: "Demo project",
+		Domain:      "Testing",
+		BasePackage: "N/A",
 		Docs:        "docs",
 		NoDecisions: true,
 		Bundles:     []string{"dev"},

@@ -11,14 +11,21 @@ import (
 // Pending identifiers are stable and in English. A project with pending items
 // is operational; check reports them without failing.
 const (
-	PendingHost      = "host"
-	PendingLanguage  = "language"
-	PendingDocs      = "docs"
-	PendingDecisions = "decisions"
-	PendingBundles   = "bundles"
+	PendingHost        = "host"
+	PendingLanguage    = "language"
+	PendingDocs        = "docs"
+	PendingDecisions   = "decisions"
+	PendingBundles     = "bundles"
+	PendingName        = "name"
+	PendingDescription = "description"
+	PendingDomain      = "domain"
+	PendingPackage     = "package"
 )
 
-var pendingOrder = []string{PendingHost, PendingLanguage, PendingDocs, PendingDecisions, PendingBundles}
+var pendingOrder = []string{
+	PendingHost, PendingLanguage, PendingDocs, PendingDecisions, PendingBundles,
+	PendingName, PendingDescription, PendingDomain, PendingPackage,
+}
 
 func pendingSet(existing *state.State) map[string]bool {
 	pending := map[string]bool{}
