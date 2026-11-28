@@ -35,23 +35,25 @@ func readState(t *testing.T, project string) *state.State {
 	return loaded
 }
 
-func embeddedAgents(t *testing.T) string {
+// testBundleAgents is the placeholder-free contract used by tests that exercise
+// setup, diagnostics and layers. The real bundle is covered by the integration
+// guarantee, so these tests stay focused and never depend on project identity.
+const testBundleAgents = "# AGENTS.md\n\nContrato base mínimo del bundle `dev`. El contenido definitivo se publica con el bundle.\n"
+
+func testSnapshot(t *testing.T) string {
 	t.Helper()
-	snapshot, err := content.Embedded()
-	if err != nil {
-		t.Fatalf("content.Embedded() error = %v", err)
-	}
-	file, ok := snapshot.Read("dev", "AGENTS.md")
-	if !ok {
-		t.Fatal("dev/AGENTS.md is missing from the embedded snapshot")
-	}
-	return string(file.Data)
+	root := t.TempDir()
+	writeProjectFile(t, root, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
+	writeProjectFile(t, root, "dev/AGENTS.md", testBundleAgents)
+	return root
 }
 
-func request(project string, answers setup.Answers) Request {
+func request(t *testing.T, project string, answers setup.Answers) Request {
+	t.Helper()
 	return Request{
 		Project:     project,
 		Answers:     answers,
+		Snapshot:    testSnapshot(t),
 		Getenv:      emptyEnv,
 		Catalog:     i18n.New(i18n.English),
 		CLILanguage: "en",
@@ -60,7 +62,7 @@ func request(project string, answers setup.Answers) Request {
 
 func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 	project := t.TempDir()
-	result, err := Create(request(project, setup.Answers{}))
+	result, err := Create(request(t, project, setup.Answers{}))
 	if err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
@@ -75,8 +77,8 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 	if result.Complete {
 		t.Error("Complete = true, want false")
 	}
-	if got := readProjectFile(t, project, "AGENTS.md"); got != embeddedAgents(t) {
-		t.Error("AGENTS.md does not contain the embedded content")
+	if got := readProjectFile(t, project, "AGENTS.md"); got != testBundleAgents {
+		t.Error("AGENTS.md does not contain the installed content")
 	}
 
 	written := readState(t, project)
@@ -111,7 +113,7 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 
 func TestCreateWithAllFlags(t *testing.T) {
 	project := t.TempDir()
-	req := request(project, setup.Answers{
+	req := request(t, project, setup.Answers{
 		Host:        "opencode",
 		Name:        "demo",
 		Description: "Demo project",
@@ -151,15 +153,15 @@ func TestCreateWithAllFlags(t *testing.T) {
 	if !written.Setup.Complete || len(written.Setup.Pending) != 0 {
 		t.Errorf("setup = %+v, want complete", written.Setup)
 	}
-	if got := readProjectFile(t, project, "AGENTS.md"); got != embeddedAgents(t) {
-		t.Error("AGENTS.md does not contain the embedded content")
+	if got := readProjectFile(t, project, "AGENTS.md"); got != testBundleAgents {
+		t.Error("AGENTS.md does not contain the installed content")
 	}
 }
 
 func TestCreateResumesFromPending(t *testing.T) {
 	project := t.TempDir()
 
-	first, err := Create(request(project, setup.Answers{Host: "opencode"}))
+	first, err := Create(request(t, project, setup.Answers{Host: "opencode"}))
 	if err != nil {
 		t.Fatalf("first Create() error = %v", err)
 	}
@@ -172,7 +174,7 @@ func TestCreateResumesFromPending(t *testing.T) {
 	}
 	agents := readProjectFile(t, project, "AGENTS.md")
 
-	secondRequest := request(project, setup.Answers{
+	secondRequest := request(t, project, setup.Answers{
 		Name:        "demo",
 		Description: "Demo project",
 		Domain:      "Testing",
@@ -208,7 +210,7 @@ func TestCreateResumesFromPending(t *testing.T) {
 
 func TestCreateInvalidLayoutWritesNothing(t *testing.T) {
 	project := t.TempDir()
-	req := request(project, setup.Answers{
+	req := request(t, project, setup.Answers{
 		Host:        "opencode",
 		Docs:        "../docs",
 		NoDecisions: true,
@@ -229,7 +231,7 @@ func TestCreateInvalidLayoutWritesNothing(t *testing.T) {
 
 func TestCreateUnknownHostWritesNothing(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "unknown"})); err == nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "unknown"})); err == nil {
 		t.Fatal("Create() error = nil, want an unknown host error")
 	}
 	if _, err := os.Stat(filepath.Join(project, ".atlas")); !os.IsNotExist(err) {
@@ -255,7 +257,7 @@ func TestAdoptRespectsExistingDocs(t *testing.T) {
 	writeProjectFile(t, project, "src/app.js", "export const ok = true;\n")
 	writeProjectFile(t, project, "go.mod", "module example\n")
 
-	req := request(project, setup.Answers{
+	req := request(t, project, setup.Answers{
 		Host:        "opencode",
 		Name:        "demo",
 		Description: "Demo project",
@@ -294,7 +296,7 @@ func TestAdoptRespectsExistingDocs(t *testing.T) {
 
 func TestAdoptAlreadyAdopted(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 	statePath := filepath.Join(project, ".atlas", "state.json")
@@ -303,7 +305,7 @@ func TestAdoptAlreadyAdopted(t *testing.T) {
 		t.Fatalf("ReadFile(state) error = %v", err)
 	}
 
-	result, err := Adopt(request(project, setup.Answers{}))
+	result, err := Adopt(request(t, project, setup.Answers{}))
 	if err != nil {
 		t.Fatalf("Adopt() error = %v", err)
 	}
@@ -321,7 +323,7 @@ func TestAdoptAlreadyAdopted(t *testing.T) {
 
 func TestConfigurePreservesOwnedAndOverrides(t *testing.T) {
 	project := t.TempDir()
-	createRequest := request(project, setup.Answers{
+	createRequest := request(t, project, setup.Answers{
 		Host:        "opencode",
 		Docs:        "docs",
 		NoDecisions: true,
@@ -352,7 +354,7 @@ func TestConfigurePreservesOwnedAndOverrides(t *testing.T) {
 	writeProjectFile(t, project, "AGENTS.md", "propio\n")
 	writeProjectFile(t, project, "docs/project-context.md", "propio docs\n")
 
-	configureRequest := request(project, setup.Answers{
+	configureRequest := request(t, project, setup.Answers{
 		Docs:    "documentation",
 		Bundles: []string{"dev"},
 	})
@@ -399,7 +401,7 @@ func TestConfigureChangesHost(t *testing.T) {
 	writeProjectFile(t, snapshot, "dev/commands/apply.md", "---\ndescription: Apply\n---\n\nBody.\n")
 
 	project := t.TempDir()
-	createRequest := request(project, setup.Answers{Host: "opencode", NoDecisions: true, Bundles: []string{"dev"}})
+	createRequest := request(t, project, setup.Answers{Host: "opencode", NoDecisions: true, Bundles: []string{"dev"}})
 	createRequest.Snapshot = snapshot
 	createRequest.LangSet = true
 	if _, err := Create(createRequest); err != nil {
@@ -409,7 +411,7 @@ func TestConfigureChangesHost(t *testing.T) {
 		t.Fatalf("opencode adapter was not written: %v", err)
 	}
 
-	configureRequest := request(project, setup.Answers{Host: "claude", NoDecisions: true, Bundles: []string{"dev"}})
+	configureRequest := request(t, project, setup.Answers{Host: "claude", NoDecisions: true, Bundles: []string{"dev"}})
 	configureRequest.Snapshot = snapshot
 	configureRequest.LangSet = true
 	if _, err := Configure(configureRequest); err != nil {
@@ -432,7 +434,7 @@ func TestConfigureChangesHost(t *testing.T) {
 
 func TestConfigureWithoutState(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Configure(request(project, setup.Answers{Host: "opencode"})); err == nil {
+	if _, err := Configure(request(t, project, setup.Answers{Host: "opencode"})); err == nil {
 		t.Fatal("Configure() error = nil, want a not-configured error")
 	}
 	if _, err := os.Stat(filepath.Join(project, ".atlas")); !os.IsNotExist(err) {
@@ -446,7 +448,7 @@ func TestApplyUpdatesContentAndKeepsConfiguration(t *testing.T) {
 	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# v1\n")
 
 	project := t.TempDir()
-	createRequest := request(project, setup.Answers{
+	createRequest := request(t, project, setup.Answers{
 		Host:        "opencode",
 		Name:        "demo",
 		Description: "Demo project",
@@ -490,7 +492,7 @@ func TestApplyDryRunWritesNothing(t *testing.T) {
 	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# v1\n")
 
 	project := t.TempDir()
-	createRequest := request(project, setup.Answers{Host: "opencode"})
+	createRequest := request(t, project, setup.Answers{Host: "opencode"})
 	createRequest.Snapshot = snapshot
 	if _, err := Create(createRequest); err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -528,7 +530,7 @@ func TestApplyPrunesRemovedContent(t *testing.T) {
 	writeProjectFile(t, snapshot, "dev/.agents/skills/old.md", "# Old\n")
 
 	project := t.TempDir()
-	createRequest := request(project, setup.Answers{Host: "opencode"})
+	createRequest := request(t, project, setup.Answers{Host: "opencode"})
 	createRequest.Snapshot = snapshot
 	if _, err := Create(createRequest); err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -558,11 +560,11 @@ func TestApplyPrunesRemovedContent(t *testing.T) {
 
 func TestApplyChangesHost(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 
-	result, err := Apply(ApplyRequest{Project: project, Host: "claude"})
+	result, err := Apply(ApplyRequest{Project: project, Snapshot: testSnapshot(t), Host: "claude"})
 	if err != nil {
 		t.Fatalf("Apply() error = %v", err)
 	}
@@ -586,7 +588,7 @@ func TestApplyWithoutState(t *testing.T) {
 
 func TestCreateRecordsDispatcherAsGenerated(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 
@@ -612,7 +614,7 @@ func TestCreateRecordsDispatcherAsGenerated(t *testing.T) {
 
 func TestApplyRestoresDispatcherExecutableBit(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 	dispatcher := filepath.Join(project, filepath.FromSlash(hooks.DispatcherPath))
@@ -620,7 +622,7 @@ func TestApplyRestoresDispatcherExecutableBit(t *testing.T) {
 		t.Fatalf("Chmod(dispatcher) error = %v", err)
 	}
 
-	result, err := Apply(ApplyRequest{Project: project})
+	result, err := Apply(ApplyRequest{Project: project, Snapshot: testSnapshot(t)})
 	if err != nil {
 		t.Fatalf("Apply() error = %v", err)
 	}

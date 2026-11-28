@@ -7,11 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cedaniel200/atlasctl/internal/i18n"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
 func runProject(t *testing.T, project string, args ...string) (string, string, int) {
 	t.Helper()
+	args = withTestSnapshot(t, args)
 	var out, errOut bytes.Buffer
 	code := Run(args, Env{
 		Getenv:  func(string) string { return "" },
@@ -24,6 +26,7 @@ func runProject(t *testing.T, project string, args ...string) (string, string, i
 
 func runProjectInteractive(t *testing.T, project, input string, args ...string) (string, string, int) {
 	t.Helper()
+	args = withTestSnapshot(t, args)
 	var out, errOut bytes.Buffer
 	code := Run(args, Env{
 		Getenv:      func(string) string { return "" },
@@ -34,6 +37,37 @@ func runProjectInteractive(t *testing.T, project, input string, args ...string) 
 		Project:     project,
 	})
 	return out.String(), errOut.String(), code
+}
+
+// testCLISnapshot writes the placeholder-free bundle used by the facade tests.
+// The real bundle has its own integration guarantee; these tests cover the CLI.
+func testCLISnapshot(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	writeCLIFile(t, root, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
+	writeCLIFile(t, root, "dev/AGENTS.md", "# AGENTS.md\n\nContrato base mínimo del bundle `dev`. El contenido definitivo se publica con el bundle.\n")
+	return root
+}
+
+// withTestSnapshot points setup and apply commands at the test bundle when the
+// test does not provide its own snapshot.
+func withTestSnapshot(t *testing.T, args []string) []string {
+	t.Helper()
+	for _, arg := range args {
+		if arg == "--snapshot" || strings.HasPrefix(arg, "--snapshot=") {
+			return args
+		}
+	}
+	for index, arg := range args {
+		switch arg {
+		case "create", "adopt", "configure", "apply":
+			inserted := make([]string, 0, len(args)+2)
+			inserted = append(inserted, args[:index+1]...)
+			inserted = append(inserted, "--snapshot", testCLISnapshot(t))
+			return append(inserted, args[index+1:]...)
+		}
+	}
+	return args
 }
 
 func cliState(t *testing.T, project string) *state.State {
@@ -271,5 +305,26 @@ func TestConfigureWithoutStateViaCLI(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(project, ".atlas")); !os.IsNotExist(err) {
 		t.Errorf(".atlas was created: %v", err)
+	}
+}
+
+func TestCreateReportsPreservedProjectContextViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "docs/project-context.md", "mi contexto\n")
+	snapshot := testCLISnapshot(t)
+	writeCLIFile(t, snapshot, "dev/docs/project-context.md", "# {{PROJECT_NAME}}\n")
+
+	out, errOut, code := runProject(t, project,
+		"create", "--host", "opencode", "--snapshot", snapshot,
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	want := i18n.New(i18n.English).T(MsgSetupProjectContextPreserved, map[string]string{"path": "docs/project-context.md"})
+	if !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+	if got := readCLIFile(t, project, "docs/project-context.md"); got != "mi contexto\n" {
+		t.Errorf("project context = %q, want it preserved", got)
 	}
 }
