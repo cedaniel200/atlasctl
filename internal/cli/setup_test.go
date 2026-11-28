@@ -12,6 +12,7 @@ import (
 
 func runProject(t *testing.T, project string, args ...string) (string, string, int) {
 	t.Helper()
+	args = withTestSnapshot(t, args)
 	var out, errOut bytes.Buffer
 	code := Run(args, Env{
 		Getenv:  func(string) string { return "" },
@@ -24,6 +25,7 @@ func runProject(t *testing.T, project string, args ...string) (string, string, i
 
 func runProjectInteractive(t *testing.T, project, input string, args ...string) (string, string, int) {
 	t.Helper()
+	args = withTestSnapshot(t, args)
 	var out, errOut bytes.Buffer
 	code := Run(args, Env{
 		Getenv:      func(string) string { return "" },
@@ -34,6 +36,37 @@ func runProjectInteractive(t *testing.T, project, input string, args ...string) 
 		Project:     project,
 	})
 	return out.String(), errOut.String(), code
+}
+
+// testCLISnapshot writes the placeholder-free bundle used by the facade tests.
+// The real bundle has its own integration guarantee; these tests cover the CLI.
+func testCLISnapshot(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	writeCLIFile(t, root, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
+	writeCLIFile(t, root, "dev/AGENTS.md", "# AGENTS.md\n\nContrato base mínimo del bundle `dev`. El contenido definitivo se publica con el bundle.\n")
+	return root
+}
+
+// withTestSnapshot points setup and apply commands at the test bundle when the
+// test does not provide its own snapshot.
+func withTestSnapshot(t *testing.T, args []string) []string {
+	t.Helper()
+	for _, arg := range args {
+		if arg == "--snapshot" || strings.HasPrefix(arg, "--snapshot=") {
+			return args
+		}
+	}
+	for index, arg := range args {
+		switch arg {
+		case "create", "adopt", "configure", "apply":
+			inserted := make([]string, 0, len(args)+2)
+			inserted = append(inserted, args[:index+1]...)
+			inserted = append(inserted, "--snapshot", testCLISnapshot(t))
+			return append(inserted, args[index+1:]...)
+		}
+	}
+	return args
 }
 
 func cliState(t *testing.T, project string) *state.State {

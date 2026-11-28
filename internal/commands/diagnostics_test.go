@@ -15,7 +15,7 @@ import (
 
 func TestCheckReportsPendingSetupAsState(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 
@@ -60,7 +60,7 @@ func TestCheckReportsPendingSetupAsState(t *testing.T) {
 
 func TestCheckDetectsBaseDrift(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 	writeProjectFile(t, project, "AGENTS.md", "edited by the adopter\n")
@@ -86,7 +86,7 @@ func TestCheckDetectsBaseDrift(t *testing.T) {
 func TestCheckDistinguishesDispatcherContentFromPermission(t *testing.T) {
 	t.Run("permission lost", func(t *testing.T) {
 		project := t.TempDir()
-		if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+		if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 			t.Fatalf("Create() error = %v", err)
 		}
 		dispatcher := filepath.Join(project, filepath.FromSlash(hooks.DispatcherPath))
@@ -108,7 +108,7 @@ func TestCheckDistinguishesDispatcherContentFromPermission(t *testing.T) {
 
 	t.Run("content edited", func(t *testing.T) {
 		project := t.TempDir()
-		if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+		if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 			t.Fatalf("Create() error = %v", err)
 		}
 		dispatcher := filepath.Join(project, filepath.FromSlash(hooks.DispatcherPath))
@@ -131,7 +131,7 @@ func TestCheckDistinguishesDispatcherContentFromPermission(t *testing.T) {
 
 func TestCheckReportsMissingManifest(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 	if err := os.Remove(filepath.Join(project, ".atlas", "manifest.json")); err != nil {
@@ -158,7 +158,7 @@ func TestCheckWithoutState(t *testing.T) {
 
 func TestCheckReportsActiveHooks(t *testing.T) {
 	project := initDiagnosticsRepo(t)
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 
@@ -209,7 +209,7 @@ func TestCheckDetectsBaseAndGeneratedAbsence(t *testing.T) {
 	writeProjectFile(t, snapshot, "dev/commands/apply.md", "---\ndescription: Apply\n---\n\nBody.\n")
 
 	project := t.TempDir()
-	createRequest := request(project, setup.Answers{Host: "opencode", Bundles: []string{"dev"}})
+	createRequest := request(t, project, setup.Answers{Host: "opencode", Bundles: []string{"dev"}})
 	createRequest.Snapshot = snapshot
 	if _, err := Create(createRequest); err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -245,7 +245,7 @@ func TestCheckDetectsBaseAndGeneratedAbsence(t *testing.T) {
 
 func TestDoctorReportsHostEvidence(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 	if err := os.MkdirAll(filepath.Join(project, ".claude"), 0o755); err != nil {
@@ -287,7 +287,7 @@ func TestDoctorReportsSpecCLIApplicability(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(project, "openspec"), 0o755); err != nil {
 		t.Fatalf("MkdirAll(openspec) error = %v", err)
 	}
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 
@@ -308,7 +308,7 @@ func TestDoctorReportsSpecCLIApplicability(t *testing.T) {
 
 func TestDoctorReportsInvalidSpecInsteadOfFailing(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 	written := readState(t, project)
@@ -332,7 +332,7 @@ func TestDoctorReportsInvalidSpecInsteadOfFailing(t *testing.T) {
 func TestDoctorRecommendsTheNextAction(t *testing.T) {
 	t.Run("configure", func(t *testing.T) {
 		project := t.TempDir()
-		if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+		if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 			t.Fatalf("Create() error = %v", err)
 		}
 		report, err := Doctor(DoctorRequest{Project: project, Getenv: emptyEnv})
@@ -346,7 +346,7 @@ func TestDoctorRecommendsTheNextAction(t *testing.T) {
 
 	t.Run("apply", func(t *testing.T) {
 		project := t.TempDir()
-		req := request(project, setup.Answers{
+		req := request(t, project, setup.Answers{
 			Host: "opencode", Name: "demo", Description: "Demo", Domain: "Testing", BasePackage: "N/A",
 			Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
 		})
@@ -369,7 +369,7 @@ func TestDoctorRecommendsTheNextAction(t *testing.T) {
 
 	t.Run("none", func(t *testing.T) {
 		project := t.TempDir()
-		req := request(project, setup.Answers{
+		req := request(t, project, setup.Answers{
 			Host: "opencode", Name: "demo", Description: "Demo", Domain: "Testing", BasePackage: "N/A",
 			Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
 		})
@@ -390,7 +390,7 @@ func TestDoctorRecommendsTheNextAction(t *testing.T) {
 
 func TestDoctorDoesNotWrite(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 	statePath := filepath.Join(project, ".atlas", "state.json")
@@ -431,7 +431,7 @@ func TestDoctorWithoutState(t *testing.T) {
 
 func TestDoctorReportsInvalidLayoutInsteadOfFailing(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(project, setup.Answers{Host: "opencode"})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 	written := readState(t, project)

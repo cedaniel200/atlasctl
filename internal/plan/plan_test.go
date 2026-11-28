@@ -506,3 +506,75 @@ func TestBuildKeepsGeneratedFileWhenModeMatches(t *testing.T) {
 		t.Errorf("kind = %q, want %q", action.Kind, Keep)
 	}
 }
+
+func TestBuildSeedsOwnedFileWhenAbsent(t *testing.T) {
+	planned := buildPlan(t, Request{
+		Snapshot: snapshotWith(t, nil),
+		Manifest: manifestWith(nil),
+		Reader:   diskWith(nil),
+		Owned: []Owned{{
+			Path: "docs/project-context.md", Bundle: "dev", Origin: "core",
+			Data: []byte("# {{PROJECT_NAME}}\n"), Seed: true,
+		}},
+	})
+	action := actionAt(t, planned, "docs/project-context.md")
+	if action.Kind != Create || action.Layer != state.LayerOwned {
+		t.Errorf("action = %+v, want an owned create", action)
+	}
+	entry := planned.Manifest.Files["docs/project-context.md"]
+	if entry.Layer != state.LayerOwned || entry.Bundle != "dev" || entry.Origin != "core" {
+		t.Errorf("entry = %+v, want an owned entry", entry)
+	}
+}
+
+func TestBuildPreservesExistingOwnedFile(t *testing.T) {
+	planned := buildPlan(t, Request{
+		Snapshot: snapshotWith(t, nil),
+		Manifest: manifestWith(map[string]state.ManifestFile{
+			"docs/project-context.md": {
+				Bundle: "dev", Origin: "core", Layer: state.LayerOwned,
+				SHA256: content.Checksum([]byte("project content\n")),
+			},
+		}),
+		Reader: diskWith(map[string]string{"docs/project-context.md": "project content\n"}),
+		Owned: []Owned{{
+			Path: "docs/project-context.md", Bundle: "dev", Origin: "core",
+			Data: []byte("template\n"), Seed: true,
+		}},
+	})
+	action := actionAt(t, planned, "docs/project-context.md")
+	if action.Kind != Keep || action.Data != nil {
+		t.Errorf("action = %+v, want an untouched keep", action)
+	}
+}
+
+func TestBuildDoesNotClaimUntrackedOwnedWithoutSeed(t *testing.T) {
+	planned := buildPlan(t, Request{
+		Snapshot: snapshotWith(t, nil),
+		Manifest: manifestWith(nil),
+		Reader:   diskWith(map[string]string{"docs/project-context.md": "project content\n"}),
+		Owned: []Owned{{
+			Path: "docs/project-context.md", Bundle: "dev", Origin: "core",
+			Data: []byte("template\n"),
+		}},
+	})
+	if _, ok := planned.Manifest.Files["docs/project-context.md"]; ok {
+		t.Error("apply claimed an untracked owned file without seeding")
+	}
+}
+
+func TestBuildOwnedPathIsNotPublishedAsBase(t *testing.T) {
+	planned := buildPlan(t, Request{
+		Snapshot: snapshotWith(t, map[string]string{"docs/project-context.md": "base\n"}),
+		Manifest: manifestWith(nil),
+		Reader:   diskWith(nil),
+		Owned: []Owned{{
+			Path: "docs/project-context.md", Bundle: "dev", Origin: "core",
+			Data: []byte("seed\n"), Seed: true,
+		}},
+	})
+	action := actionAt(t, planned, "docs/project-context.md")
+	if action.Kind != Create || action.Layer != state.LayerOwned || string(action.Data) != "seed\n" {
+		t.Errorf("action = %+v, want the owned seed, not the base file", action)
+	}
+}
