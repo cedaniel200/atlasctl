@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cedaniel200/atlasctl/internal/i18n"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
@@ -304,5 +305,26 @@ func TestConfigureWithoutStateViaCLI(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(project, ".atlas")); !os.IsNotExist(err) {
 		t.Errorf(".atlas was created: %v", err)
+	}
+}
+
+func TestCreateReportsPreservedProjectContextViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "docs/project-context.md", "mi contexto\n")
+	snapshot := testCLISnapshot(t)
+	writeCLIFile(t, snapshot, "dev/docs/project-context.md", "# {{PROJECT_NAME}}\n")
+
+	out, errOut, code := runProject(t, project,
+		"create", "--host", "opencode", "--snapshot", snapshot,
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	want := i18n.New(i18n.English).T(MsgSetupProjectContextPreserved, map[string]string{"path": "docs/project-context.md"})
+	if !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+	if got := readCLIFile(t, project, "docs/project-context.md"); got != "mi contexto\n" {
+		t.Errorf("project context = %q, want it preserved", got)
 	}
 }
