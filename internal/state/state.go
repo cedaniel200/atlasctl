@@ -21,6 +21,10 @@ const (
 type State struct {
 	SchemaVersion  int               `json:"schema_version"`
 	EngineVersion  string            `json:"engine_version"`
+	Name           string            `json:"name"`
+	Description    string            `json:"description"`
+	Domain         string            `json:"domain"`
+	BasePackage    string            `json:"base_package"`
 	Bundles        []string          `json:"bundles"`
 	Setup          Setup             `json:"setup"`
 	Host           Host              `json:"host"`
