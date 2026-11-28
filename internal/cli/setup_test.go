@@ -328,3 +328,57 @@ func TestCreateReportsPreservedProjectContextViaCLI(t *testing.T) {
 		t.Errorf("project context = %q, want it preserved", got)
 	}
 }
+
+func TestCreateSeedsDetectedProfileViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	snapshot := testCLISnapshot(t)
+	writeCLIFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{STACK_SUMMARY}}\n\n{{STACKS_TABLE}}\n\n{{TEST_COMMAND}}\n")
+
+	out, errOut, code := runProject(t, project,
+		"create", "--host", "opencode", "--name", "demo",
+		"--description", "Demo project", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev", "--snapshot", snapshot,
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".atlas", "profiles", "go.yaml")); err != nil {
+		t.Fatalf("the detected profile was not seeded: %v", err)
+	}
+	want := i18n.New(i18n.English).T(MsgSetupProfileCreated, map[string]string{"path": ".atlas/profiles/go.yaml"})
+	if !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+	agents := readCLIFile(t, project, "AGENTS.md")
+	for _, marker := range []string{"# demo", "| `go` |", "TBD"} {
+		if !strings.Contains(agents, marker) {
+			t.Errorf("AGENTS.md = %q, want %q", agents, marker)
+		}
+	}
+}
+
+func TestCreateReportsPreservedProfileViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	existing := "name: go\nstack:\n  language: \"Go\"\ncommands:\n  test: \"custom test\"\n"
+	writeCLIFile(t, project, ".atlas/profiles/go.yaml", existing)
+	snapshot := testCLISnapshot(t)
+	writeCLIFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{STACK_SUMMARY}}\n\n{{TEST_COMMAND}}\n")
+
+	out, errOut, code := runProject(t, project,
+		"create", "--host", "opencode", "--name", "demo",
+		"--description", "Demo project", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev", "--snapshot", snapshot,
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	want := i18n.New(i18n.English).T(MsgSetupProfilePreserved, map[string]string{"path": ".atlas/profiles/go.yaml"})
+	if !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+	if got := readCLIFile(t, project, ".atlas/profiles/go.yaml"); got != existing {
+		t.Errorf("profile = %q, want it untouched", got)
+	}
+}

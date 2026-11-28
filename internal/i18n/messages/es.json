@@ -134,5 +134,7 @@
   "setup.prompt.domain": "resumen del dominio (vacío para dejarlo pendiente) [{default}]: ",
   "setup.prompt.package": "paquete base (N/A si no aplica) [{default}]: ",
   "setup.project_context_created": "Contexto del proyecto sembrado: {path} (owned). Edítalo libremente; apply nunca lo sobrescribe.",
-  "setup.project_context_preserved": "El contexto del proyecto ya existía y se conservó: {path}."
+  "setup.project_context_preserved": "El contexto del proyecto ya existía y se conservó: {path}.",
+  "setup.profile_created": "Perfil sembrado: {path} (owned). Los comandos son TBD; valídalos antes de confiar en el perfil.",
+  "setup.profile_preserved": "El perfil ya existía y se conservó: {path}."
 }
