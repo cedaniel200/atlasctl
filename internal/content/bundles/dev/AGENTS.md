@@ -207,8 +207,8 @@ In `manual` mode, the user invokes each phase; the `analyst` checks that no gate
 
 ## Skill Registry
 
-> **Triggers** can be expressed in any language; each skill declares trigger examples in its
-> `description` (body and description in English, `language.agent`).
+> **Triggers** can be expressed in any language; each skill declares its trigger in the description or
+> the opening paragraph (body and description in English, `language.agent`).
 > **18 core + optional packs**; pack skills are registered when the pack is activated.
 
 | Skill | Path | Trigger |
