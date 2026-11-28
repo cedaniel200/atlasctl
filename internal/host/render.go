@@ -98,9 +98,13 @@ func renderAgents(input Input, id string, caps Capabilities, frontmatter func(na
 	if err != nil {
 		return nil, err
 	}
+	optional := optionalRoles(input)
 
 	generated := make([]plan.Generated, 0, len(files))
 	for _, file := range files {
+		if optional[file.name] && !containsRole(input.OptionalAgents, file.name) {
+			continue
+		}
 		data := append([]byte(frontmatter(file.name, describe(file.data, file.name))), file.data...)
 		generated = append(generated, plan.Generated{
 			Path:   path.Join(caps.AgentsDir, file.name+".md"),
@@ -133,6 +137,34 @@ func renderCommands(input Input, id string, caps Capabilities) ([]plan.Generated
 		})
 	}
 	return generated, nil
+}
+
+// optionalRoles collects the roles the active bundles declare as optional.
+func optionalRoles(input Input) map[string]bool {
+	bundles := make(map[string]content.Bundle, len(input.Snapshot.Bundles()))
+	for _, bundle := range input.Snapshot.Bundles() {
+		bundles[bundle.ID] = bundle
+	}
+	set := map[string]bool{}
+	for _, id := range input.Bundles {
+		bundle, ok := bundles[id]
+		if !ok {
+			continue
+		}
+		for _, role := range bundle.OptionalRoles {
+			set[role] = true
+		}
+	}
+	return set
+}
+
+func containsRole(values []string, role string) bool {
+	for _, value := range values {
+		if value == role {
+			return true
+		}
+	}
+	return false
 }
 
 func describe(data []byte, name string) string {

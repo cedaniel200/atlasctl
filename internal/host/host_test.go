@@ -281,3 +281,52 @@ func contains(values []string, want string) bool {
 	}
 	return false
 }
+
+func optionalSnapshot(t *testing.T) *content.Snapshot {
+	t.Helper()
+	return snapshotFrom(t, fstest.MapFS{
+		"dev/bundle.json": {
+			Data: []byte(`{"id":"dev","version":"0.6.0","requires":[],"roles":"roles","optional_roles":["mentor","business-strategist"]}`),
+		},
+		"dev/roles/analyst.md":             {Data: []byte(analystRole)},
+		"dev/roles/mentor.md":              {Data: []byte("# mentor\n\n> Teach.\n\nBody.\n")},
+		"dev/roles/business-strategist.md": {Data: []byte("# business-strategist\n\n> Business.\n\nBody.\n")},
+	})
+}
+
+func TestRenderAgentsFiltersOptionalRoles(t *testing.T) {
+	snapshot := optionalSnapshot(t)
+	strategy := opencode{}
+
+	coreOnly, err := strategy.Artifacts(Input{Snapshot: snapshot, Bundles: []string{"dev"}})
+	if err != nil {
+		t.Fatalf("Artifacts() error = %v", err)
+	}
+	paths := artifactsByPath(t, coreOnly)
+	if _, ok := paths[".opencode/agents/analyst.md"]; !ok {
+		t.Error("the core role analyst was not rendered")
+	}
+	if _, ok := paths[".opencode/agents/mentor.md"]; ok {
+		t.Error("mentor was rendered with an empty optional_agents list")
+	}
+	if _, ok := paths[".opencode/agents/business-strategist.md"]; ok {
+		t.Error("business-strategist was rendered with an empty optional_agents list")
+	}
+
+	withMentor, err := strategy.Artifacts(Input{
+		Snapshot: snapshot, Bundles: []string{"dev"}, OptionalAgents: []string{"mentor"},
+	})
+	if err != nil {
+		t.Fatalf("Artifacts() error = %v", err)
+	}
+	paths = artifactsByPath(t, withMentor)
+	if _, ok := paths[".opencode/agents/mentor.md"]; !ok {
+		t.Error("mentor was not rendered when activated")
+	}
+	if _, ok := paths[".opencode/agents/business-strategist.md"]; ok {
+		t.Error("business-strategist was rendered without activation")
+	}
+	if _, ok := paths[".opencode/agents/analyst.md"]; !ok {
+		t.Error("the core role analyst disappeared")
+	}
+}
