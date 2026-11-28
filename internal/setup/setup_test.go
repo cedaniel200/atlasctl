@@ -49,9 +49,18 @@ func TestResolveLeavesAllQuestionsPendingWithoutAnswers(t *testing.T) {
 		t.Fatalf("Resolve() error = %v", err)
 	}
 
-	want := []string{PendingHost, PendingLanguage, PendingDocs, PendingDecisions, PendingBundles}
+	want := []string{
+		PendingHost, PendingLanguage, PendingDocs, PendingDecisions, PendingBundles,
+		PendingDescription, PendingDomain, PendingPackage,
+	}
 	if !reflect.DeepEqual(result.Pending, want) {
 		t.Errorf("pending = %v, want %v", result.Pending, want)
+	}
+	if result.State.Name != filepath.Base(project) {
+		t.Errorf("name = %q, want the directory name", result.State.Name)
+	}
+	if result.State.Description != "" || result.State.Domain != "" || result.State.BasePackage != "" {
+		t.Errorf("identity = %q/%q/%q, want pending", result.State.Description, result.State.Domain, result.State.BasePackage)
 	}
 	if result.Complete {
 		t.Error("Complete = true, want false")
@@ -97,7 +106,10 @@ func TestResolveDetectsHostAndDocs(t *testing.T) {
 	if result.State.Layout.Docs != "docs" {
 		t.Errorf("docs = %q, want docs", result.State.Layout.Docs)
 	}
-	want := []string{PendingLanguage, PendingDecisions, PendingBundles}
+	want := []string{
+		PendingLanguage, PendingDecisions, PendingBundles,
+		PendingDescription, PendingDomain, PendingPackage,
+	}
 	if !reflect.DeepEqual(result.Pending, want) {
 		t.Errorf("pending = %v, want %v", result.Pending, want)
 	}
@@ -108,7 +120,7 @@ func TestResolveFlagsAnswerAllQuestions(t *testing.T) {
 	prompter := &scriptedPrompter{t: t, fail: true}
 	result, err := Resolve(Request{
 		Project:     project,
-		Answers:     Answers{Host: "opencode", Docs: "documentation", NoDecisions: true, Bundles: []string{"dev"}, Profile: "go"},
+		Answers:     Answers{Host: "opencode", Name: "demo", Description: "Demo project", Domain: "Testing", BasePackage: "N/A", Docs: "documentation", NoDecisions: true, Bundles: []string{"dev"}, Profile: "go"},
 		Interactive: true,
 		Prompter:    prompter,
 		Catalog:     i18n.New(i18n.English),
@@ -131,6 +143,9 @@ func TestResolveFlagsAnswerAllQuestions(t *testing.T) {
 	if result.State.Layout.Docs != "documentation" || result.State.Layout.Decisions != nil {
 		t.Errorf("layout = %+v, want documentation and no decisions", result.State.Layout)
 	}
+	if result.State.Name != "demo" || result.State.Description != "Demo project" || result.State.Domain != "Testing" || result.State.BasePackage != "N/A" {
+		t.Errorf("identity = %q/%q/%q/%q, want the flag answers", result.State.Name, result.State.Description, result.State.Domain, result.State.BasePackage)
+	}
 	if result.State.Profile != "go" {
 		t.Errorf("profile = %q, want go", result.State.Profile)
 	}
@@ -143,7 +158,7 @@ func TestResolveAsksOnlyAmbiguousQuestions(t *testing.T) {
 	project := t.TempDir()
 	makeDir(t, project, ".opencode")
 	makeDir(t, project, "docs")
-	prompter := &scriptedPrompter{t: t, answers: []string{"es", "", "dev"}}
+	prompter := &scriptedPrompter{t: t, answers: []string{"es", "", "Demo project", "Testing", "N/A", "", "dev"}}
 
 	result, err := Resolve(Request{
 		Project:     project,
@@ -156,8 +171,8 @@ func TestResolveAsksOnlyAmbiguousQuestions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
-	if len(prompter.questions) != 3 {
-		t.Errorf("asked %d questions, want 3 (language, decisions, bundles)", len(prompter.questions))
+	if len(prompter.questions) != 7 {
+		t.Errorf("asked %d questions, want 7 (language, identity, decisions, bundles)", len(prompter.questions))
 	}
 	if !result.Complete {
 		t.Errorf("result = %+v, want complete", result)
@@ -167,6 +182,9 @@ func TestResolveAsksOnlyAmbiguousQuestions(t *testing.T) {
 	}
 	if result.State.Language.User != "es" {
 		t.Errorf("language = %+v, want the interview answer", result.State.Language)
+	}
+	if result.State.Name != filepath.Base(project) || result.State.Description != "Demo project" || result.State.Domain != "Testing" || result.State.BasePackage != "N/A" {
+		t.Errorf("identity = %q/%q/%q/%q, want the interview answers", result.State.Name, result.State.Description, result.State.Domain, result.State.BasePackage)
 	}
 	if result.State.Layout.Decisions != nil {
 		t.Errorf("decisions = %v, want absent", result.State.Layout.Decisions)
@@ -201,6 +219,10 @@ func TestResolveContradictionLeavesHostPending(t *testing.T) {
 func TestResolveMergesExistingState(t *testing.T) {
 	existing := &state.State{
 		SchemaVersion: state.SchemaVersion,
+		Name:          "demo",
+		Description:   "Demo project",
+		Domain:        "Testing",
+		BasePackage:   "N/A",
 		Host:          state.Host{ID: "opencode", Source: "flag"},
 		Language:      state.Language{CLI: "es", User: "es", Agent: "en"},
 		Layout:        state.Layout{Docs: "documentation"},

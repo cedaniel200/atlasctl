@@ -21,6 +21,10 @@ const DefaultBundle = "dev"
 // question was not answered by a flag.
 type Answers struct {
 	Host        string
+	Name        string
+	Description string
+	Domain      string
+	BasePackage string
 	Docs        string
 	NoDocs      bool
 	Decisions   string
@@ -86,6 +90,9 @@ func Resolve(request Request) (Result, error) {
 		return Result{}, err
 	}
 	if err := resolveLanguage(request, &resolved, pending, cliLanguage); err != nil {
+		return Result{}, err
+	}
+	if err := resolveProjectData(request, &resolved, pending); err != nil {
 		return Result{}, err
 	}
 	resolved.Profile = resolveProfile(request)

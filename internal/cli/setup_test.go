@@ -49,7 +49,9 @@ func TestCreateWithAllFlagsViaCLI(t *testing.T) {
 	project := t.TempDir()
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
-		"--host", "opencode", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
 	)
 	if code != ExitOK {
 		t.Fatalf("exit code = %d, want %d", code, ExitOK)
@@ -58,6 +60,9 @@ func TestCreateWithAllFlagsViaCLI(t *testing.T) {
 	written := cliState(t, project)
 	if !written.Setup.Complete || len(written.Setup.Pending) != 0 {
 		t.Errorf("setup = %+v, want complete", written.Setup)
+	}
+	if written.Name != "demo" || written.Description != "Demo project" || written.Domain != "Testing" || written.BasePackage != "N/A" {
+		t.Errorf("identity = %q/%q/%q/%q, want the flag answers", written.Name, written.Description, written.Domain, written.BasePackage)
 	}
 	if written.Host.ID != "opencode" || written.Host.Source != "flag" {
 		t.Errorf("host = %+v, want opencode by flag", written.Host)
@@ -84,12 +89,15 @@ func TestCreateLeavesPendingAndSucceedsViaCLI(t *testing.T) {
 	if written.Setup.Complete {
 		t.Error("setup complete, want pending")
 	}
-	want := []string{"language", "docs", "decisions", "bundles"}
+	want := []string{"language", "docs", "decisions", "bundles", "description", "domain", "package"}
 	if got := written.Setup.Pending; len(got) != len(want) {
 		t.Errorf("pending = %v, want %v", got, want)
 	}
 	if written.Host.ID != "opencode" {
 		t.Errorf("host = %q, want the answered host", written.Host.ID)
+	}
+	if written.Name == "" {
+		t.Error("name is empty, want the directory default")
 	}
 }
 
@@ -117,7 +125,7 @@ func TestCreateConflictingFlagsIsUsageViaCLI(t *testing.T) {
 
 func TestCreateInteractiveViaCLI(t *testing.T) {
 	project := t.TempDir()
-	input := "opencode\nes\ndocs\n\ndev\n"
+	input := "opencode\nes\n\nDemo project\nTesting\nN/A\ndocs\n\ndev\n"
 	_, _, code := runProjectInteractive(t, project, input, "create")
 	if code != ExitOK {
 		t.Fatalf("exit code = %d, want %d", code, ExitOK)
@@ -222,7 +230,9 @@ func TestConfigureViaCLI(t *testing.T) {
 	project := t.TempDir()
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
-		"--host", "opencode", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
 	)
 	if code != ExitOK {
 		t.Fatalf("create exit code = %d, want %d", code, ExitOK)

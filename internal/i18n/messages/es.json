@@ -128,5 +128,9 @@
   "profile.exists": "{path} ya existe; usa --force para sobrescribirlo.",
   "profile.proposal_only": "Solo propuesta; no se escribió nada.",
   "profile.not_configured": "El proyecto no está configurado; ejecuta create o adopt primero.",
-  "profile.failed": "No se pudo detectar o escribir el perfil: {error}"
+  "profile.failed": "No se pudo detectar o escribir el perfil: {error}",
+  "setup.prompt.name": "nombre del proyecto [{default}]: ",
+  "setup.prompt.description": "descripción en una línea (vacío para dejarlo pendiente) [{default}]: ",
+  "setup.prompt.domain": "resumen del dominio (vacío para dejarlo pendiente) [{default}]: ",
+  "setup.prompt.package": "paquete base (N/A si no aplica) [{default}]: "
 }
