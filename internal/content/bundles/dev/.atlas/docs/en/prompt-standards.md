@@ -13,7 +13,8 @@
 | Length | Role ≤ 120 lines · skill ≤ 100 · project context ≤ 80 |
 | Do not repeat the contract | Reference `AGENTS.md § Gates`; do not copy it. |
 | Actionable and verifiable | No "be careful", "consider" or "do it well". |
-| No host syntax | No frontmatter: the engine generates it. |
+| Host syntax | No `/command`, no `$command` and no host-specific fields. |
+| Frontmatter | Role: prohibited; the engine generates the adapter. Skill: mandatory `name` and `description`. |
 | No contradiction with the contract | If there is one, declare the conflict. |
 | Language | `language.agent` for prompts; `language.user` for documentation. |
 
@@ -43,8 +44,11 @@ Every rule names a trigger, an action and a result. "Review the code carefully" 
 
 ### Host syntax
 
-The canonical file carries no YAML frontmatter, no `/command`, no `$command` and no host-specific
+The canonical role carries no YAML frontmatter, no `/command`, no `$command` and no host-specific
 fields. The engine adds the adapter for each host.
+
+The skill is the exception: its `SKILL.md` starts with YAML frontmatter and declares `name` and
+`description`. That is the skill format the hosts read, not host-specific syntax.
 
 ### Conflicts
 
@@ -65,7 +69,7 @@ Answer **yes** to all seven before approving a proposal:
 2. Is it within the line cap for its type?
 3. Does it reference the contract instead of copying it?
 4. Is every rule actionable and verifiable?
-5. Is it free of host syntax and frontmatter?
+5. Is it free of host syntax, with no role frontmatter and the required skill frontmatter?
 6. Is every conflict with the contract declared?
 7. Is the language correct for its type?
 
@@ -75,10 +79,5 @@ A **no** is a change request, not a comment.
 
 ## Known conflicts
 
-- Existing skills still start with YAML frontmatter; the engine does not generate skill frontmatter
-  yet. New content follows this standard, and the guarantee check keeps the current files as a known
-  baseline.
-- `.atlas/packs/_templates/pack/skills/README.md` still asks for frontmatter. It is a known conflict
-  until the engine generates it.
 - Several existing roles and skills exceed the line caps. They are reported by the guarantee check;
   their size is not a precedent.

@@ -13,7 +13,8 @@
 | Extensión | Rol ≤ 120 líneas · skill ≤ 100 · contexto del proyecto ≤ 80 |
 | No repetir el contrato | Se referencia (`AGENTS.md § Gates`), no se copia. |
 | Accionable y verificable | Nada de «sé cuidadoso», «considera» o «hazlo bien». |
-| Sin sintaxis de host | Nada de frontmatter: lo genera el motor. |
+| Sintaxis de host | Nada de `/comando`, `$comando` ni campos propios de un host. |
+| Frontmatter | Rol: prohibido; el motor genera el adaptador. Skill: obligatorio `name` y `description`. |
 | Sin contradicciones con el contrato | Si las hay, se declara el conflicto. |
 | Idioma | `language.agent` para prompts; `language.user` para documentación. |
 
@@ -43,8 +44,11 @@ verificar; «rechaza un cambio sin una prueba que falle primero» sí.
 
 ### Sintaxis de host
 
-El archivo canónico no lleva frontmatter YAML, ni `/comando`, ni `$comando`, ni campos propios de un
-host. El motor añade el adaptador de cada host.
+El rol canónico no lleva frontmatter YAML, ni `/comando`, ni `$comando`, ni campos propios de un host.
+El motor añade el adaptador de cada host.
+
+La skill es la excepción: su `SKILL.md` empieza con frontmatter YAML y declara `name` y `description`.
+Ese es el formato de skill que leen los hosts, no sintaxis específica de un host.
 
 ### Conflictos
 
@@ -66,7 +70,7 @@ Responde **sí** a las siete antes de aprobar una propuesta:
 2. ¿Está dentro del tope de líneas de su tipo?
 3. ¿Referencia el contrato en vez de copiarlo?
 4. ¿Cada regla es accionable y verificable?
-5. ¿Está libre de sintaxis de host y frontmatter?
+5. ¿Está libre de sintaxis de host, sin frontmatter de rol y con el frontmatter de skill obligatorio?
 6. ¿Todo conflicto con el contrato está declarado?
 7. ¿El idioma es el correcto para su tipo?
 
@@ -76,10 +80,5 @@ Un **no** es una solicitud de cambio, no un comentario.
 
 ## Conflictos conocidos
 
-- Las skills existentes todavía empiezan con frontmatter YAML; el motor aún no genera el frontmatter
-  de las skills. El contenido nuevo sigue este estándar y el chequeo de garantías mantiene los
-  archivos actuales como línea base conocida.
-- `.atlas/packs/_templates/pack/skills/README.md` todavía pide frontmatter. Es un conflicto conocido
-  hasta que el motor lo genere.
 - Varios roles y skills existentes superan los topes de líneas. El chequeo de garantías los reporta;
   su tamaño no es un precedente.
