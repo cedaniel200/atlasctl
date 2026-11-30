@@ -143,5 +143,8 @@
   "check.stack_found": "encontrado",
   "check.stack_missing": "ausente",
   "doctor.stacks": "Stacks:",
-  "apply.preserved": "Conservados fuera del manifiesto: {paths}."
+  "apply.preserved": "Conservados fuera del manifiesto: {paths}.",
+  "check.lock": "lock {path}: pid {pid}, iniciado {started} ({state}); si no hay ningún atlasctl en ejecución, elimina {path}.",
+  "check.lock_active": "activo",
+  "check.lock_stale": "obsoleto"
 }

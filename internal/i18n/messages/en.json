@@ -143,5 +143,8 @@
   "check.stack_found": "found",
   "check.stack_missing": "missing",
   "doctor.stacks": "Stacks:",
-  "apply.preserved": "Preserved outside the manifest: {paths}."
+  "apply.preserved": "Preserved outside the manifest: {paths}.",
+  "check.lock": "lock {path}: pid {pid}, started {started} ({state}); if no atlasctl is running, remove {path}.",
+  "check.lock_active": "active",
+  "check.lock_stale": "stale"
 }
