@@ -142,5 +142,6 @@
   "check.stack": "stack {id}: perfil {profile} ({status}) rutas {paths}",
   "check.stack_found": "encontrado",
   "check.stack_missing": "ausente",
-  "doctor.stacks": "Stacks:"
+  "doctor.stacks": "Stacks:",
+  "apply.preserved": "Conservados fuera del manifiesto: {paths}."
 }

@@ -5,6 +5,9 @@ package apply
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -24,6 +27,7 @@ type Report struct {
 	Conserved []string
 	Divergent []string
 	Pruned    []string
+	Preserved []string
 }
 
 // Request is the input of an application. Allowed lists the project routes the
@@ -119,10 +123,11 @@ func execute(request Request) (*Report, error) {
 	}
 
 	for _, directory := range request.RemoveDirs {
-		removed, err := fsutil.RemoveProjectTree(request.Root, directory)
+		preserved, removed, err := removeLegacyDir(request.Root, directory)
 		if err != nil {
 			return nil, fmt.Errorf("apply: %w", err)
 		}
+		report.Preserved = append(report.Preserved, preserved...)
 		if removed {
 			report.Pruned = append(report.Pruned, directory)
 		}
@@ -132,7 +137,54 @@ func execute(request Request) (*Report, error) {
 	sort.Strings(report.Conserved)
 	sort.Strings(report.Divergent)
 	sort.Strings(report.Pruned)
+	sort.Strings(report.Preserved)
 	return report, nil
+}
+
+// removeLegacyDir deletes a legacy directory only when every entry it holds is
+// already gone. Undeclared content is preserved and returned, never removed.
+func removeLegacyDir(root, directory string) ([]string, bool, error) {
+	absolute, err := fsutil.SafeJoin(root, directory)
+	if err != nil {
+		return nil, false, err
+	}
+	entries, err := os.ReadDir(absolute)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if len(entries) > 0 {
+		preserved, err := listProjectEntries(root, absolute)
+		if err != nil {
+			return nil, false, err
+		}
+		return preserved, false, nil
+	}
+	if err := os.Remove(absolute); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, false, err
+	}
+	return nil, true, nil
+}
+
+func listProjectEntries(root, absolute string) ([]string, error) {
+	var entries []string
+	err := filepath.WalkDir(absolute, func(current string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if current == absolute {
+			return nil
+		}
+		relative, err := filepath.Rel(root, current)
+		if err != nil {
+			return err
+		}
+		entries = append(entries, filepath.ToSlash(relative))
+		return nil
+	})
+	return entries, err
 }
 
 // preflight resolves and validates every route before the first write or

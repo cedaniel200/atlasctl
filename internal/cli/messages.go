@@ -29,6 +29,7 @@ const (
 	MsgApplyConserved               = "apply.conserved"
 	MsgApplyDivergent               = "apply.divergent"
 	MsgApplyPruned                  = "apply.pruned"
+	MsgApplyPreserved               = "apply.preserved"
 	MsgApplyNotConfigured           = "apply.not_configured"
 	MsgApplyFailed                  = "apply.failed"
 	MsgCheckTitle                   = "check.title"
