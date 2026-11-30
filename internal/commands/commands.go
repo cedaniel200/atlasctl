@@ -195,7 +195,7 @@ func run(request Request, seedOwned bool) (Result, error) {
 		return Result{}, err
 	}
 	seed := seedOptions{ProjectContext: seedOwned}
-	seed.Profile = seedOwned && request.Answers.Profile == ""
+	seed.Profile = request.Answers.Profile == ""
 	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false, seed)
 }
 

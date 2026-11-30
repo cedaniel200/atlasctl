@@ -105,7 +105,7 @@ func renderAgents(input Input, id string, caps Capabilities, frontmatter func(na
 		if optional[file.name] && !containsRole(input.OptionalAgents, file.name) {
 			continue
 		}
-		if file.name == "engineer" && len(input.Stacks) > 0 {
+		if file.name == "engineer" && len(input.Stacks) > 1 {
 			for _, stack := range input.Stacks {
 				name := "engineer-" + stack.ID
 				description := describe(file.data, file.name) + " (" + stack.ID + ")"
@@ -118,6 +118,18 @@ func renderAgents(input Input, id string, caps Capabilities, frontmatter func(na
 					Data:   data,
 				})
 			}
+			continue
+		}
+		if file.name == "engineer" && len(input.Stacks) == 1 {
+			stack := input.Stacks[0]
+			data := append([]byte(frontmatter(file.name, describe(file.data, file.name))), file.data...)
+			data = append(data, []byte(stackBlock(stack))...)
+			generated = append(generated, plan.Generated{
+				Path:   path.Join(caps.AgentsDir, file.name+".md"),
+				Bundle: file.bundle,
+				Origin: "host:" + id,
+				Data:   data,
+			})
 			continue
 		}
 		data := append([]byte(frontmatter(file.name, describe(file.data, file.name))), file.data...)

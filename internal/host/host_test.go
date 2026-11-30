@@ -363,3 +363,34 @@ func TestRenderAgentsCreatesPerStackEngineers(t *testing.T) {
 		t.Errorf("engineer-web = %q, want its stack block", web.Data)
 	}
 }
+
+func TestRenderAgentsUsesGenericEngineerForSingleStack(t *testing.T) {
+	cases := map[string]Stack{
+		"known":   {ID: "backend", Profile: "go", Paths: []string{"backend"}, Commands: map[string]string{"test": "go test ./..."}},
+		"unknown": {ID: "mobile", Profile: "unknown", Paths: []string{"mobile"}},
+	}
+	for name, stack := range cases {
+		t.Run(name, func(t *testing.T) {
+			artifacts, err := (opencode{}).Artifacts(Input{
+				Snapshot: fixtureSnapshot(t), Bundles: []string{"dev"}, Stacks: []Stack{stack},
+			})
+			if err != nil {
+				t.Fatalf("Artifacts() error = %v", err)
+			}
+			paths := artifactsByPath(t, artifacts)
+			engineer, ok := paths[".opencode/agents/engineer.md"]
+			if !ok {
+				t.Fatal("single-stack project did not render engineer.md")
+			}
+			if _, ok := paths[".opencode/agents/engineer-"+stack.ID+".md"]; ok {
+				t.Errorf("single-stack project rendered a suffixed engineer")
+			}
+			if !strings.Contains(string(engineer.Data), "## Stack `"+stack.ID+"`") {
+				t.Errorf("engineer = %q, want the stack block", engineer.Data)
+			}
+			if name == "unknown" && !strings.Contains(string(engineer.Data), "TBD") {
+				t.Errorf("unknown stack engineer = %q, want TBD commands", engineer.Data)
+			}
+		})
+	}
+}

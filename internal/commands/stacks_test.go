@@ -218,3 +218,114 @@ func TestCheckReportsStacksAndMissingProfile(t *testing.T) {
 		t.Errorf("next action = %q, want configure", doctor.NextAction)
 	}
 }
+
+func TestCreateSingleStackUsesGenericEngineer(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	req := request(t, project, stackAnswers())
+	req.Snapshot = stacksSnapshot(t)
+	if _, err := Create(req); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	engineer := readProjectFile(t, project, ".opencode/agents/engineer.md")
+	for _, marker := range []string{"## Stack `" + setup.ProjectStackID(project) + "`", "**Profile:** `go`"} {
+		if !strings.Contains(engineer, marker) {
+			t.Errorf("engineer = %q, want %q", engineer, marker)
+		}
+	}
+	matches, err := filepath.Glob(filepath.Join(project, ".opencode", "agents", "engineer-*.md"))
+	if err != nil || len(matches) != 0 {
+		t.Errorf("single-stack project generated suffixed engineers: %v (%v)", matches, err)
+	}
+}
+
+func TestCreateSingleUnknownStackUsesGenericEngineer(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "mobile/build.gradle.kts", "")
+	answers := stackAnswers()
+	answers.Stacks = []setup.StackAnswer{{ID: "mobile", Path: "mobile"}}
+	req := request(t, project, answers)
+	req.Snapshot = stacksSnapshot(t)
+	if _, err := Create(req); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	engineer := readProjectFile(t, project, ".opencode/agents/engineer.md")
+	for _, marker := range []string{"## Stack `mobile`", "**Profile:** `unknown`", "TBD"} {
+		if !strings.Contains(engineer, marker) {
+			t.Errorf("engineer = %q, want %q", engineer, marker)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(project, ".opencode", "agents", "engineer-mobile.md")); !os.IsNotExist(err) {
+		t.Errorf("single unknown stack generated a suffixed engineer: %v", err)
+	}
+}
+
+func TestConfigureOneToThreeStacksRewritesAdapters(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	snapshot := stacksSnapshot(t)
+	req := request(t, project, stackAnswers())
+	req.Snapshot = snapshot
+	if _, err := Create(req); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".opencode", "agents", "engineer.md")); err != nil {
+		t.Fatalf("single-stack engineer was not created: %v", err)
+	}
+
+	writeProjectFile(t, project, "web/package.json", "{\"name\":\"web\"}\n")
+	writeProjectFile(t, project, "mobile/build.gradle.kts", "")
+	configureRequest := request(t, project, setup.Answers{
+		Stacks: []setup.StackAnswer{{ID: "mobile", Path: "mobile"}},
+	})
+	configureRequest.Snapshot = snapshot
+	result, err := Configure(configureRequest)
+	if err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".opencode", "agents", "engineer.md")); !os.IsNotExist(err) {
+		t.Errorf("generic engineer survived the change to three stacks: %v", err)
+	}
+	for _, name := range []string{"engineer-web.md", "engineer-mobile.md"} {
+		if _, err := os.Stat(filepath.Join(project, ".opencode", "agents", name)); err != nil {
+			t.Errorf("adapter %s was not created: %v", name, err)
+		}
+	}
+	rootName := "engineer-" + setup.ProjectStackID(project) + ".md"
+	if _, err := os.Stat(filepath.Join(project, ".opencode", "agents", rootName)); err != nil {
+		t.Errorf("adapter %s was not created: %v", rootName, err)
+	}
+	if result.Report == nil || !slices.Contains(result.Report.Pruned, ".opencode/agents/engineer.md") {
+		t.Errorf("report = %+v, want the generic engineer pruned", result.Report)
+	}
+
+	rootID := setup.ProjectStackID(project)
+	three, err := state.Load(filepath.Join(project, ".atlas", "state.json"))
+	if err != nil {
+		t.Fatalf("state.Load() error = %v", err)
+	}
+	three.Stacks = slices.DeleteFunc(three.Stacks, func(stack state.Stack) bool { return stack.ID != rootID })
+	if err := state.Save(filepath.Join(project, ".atlas", "state.json"), three); err != nil {
+		t.Fatalf("state.Save() error = %v", err)
+	}
+	back, err := Apply(ApplyRequest{Project: project, Snapshot: snapshot})
+	if err != nil {
+		t.Fatalf("Apply() back to one stack error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".opencode", "agents", "engineer.md")); err != nil {
+		t.Errorf("generic engineer was not restored: %v", err)
+	}
+	suffixed, err := filepath.Glob(filepath.Join(project, ".opencode", "agents", "engineer-*.md"))
+	if err != nil || len(suffixed) != 0 {
+		t.Errorf("suffixed engineers survived the return to one stack: %v (%v)", suffixed, err)
+	}
+	for _, path := range []string{
+		".opencode/agents/engineer-web.md",
+		".opencode/agents/engineer-mobile.md",
+		".opencode/agents/engineer-" + rootID + ".md",
+	} {
+		if back.Report == nil || !slices.Contains(back.Report.Pruned, path) {
+			t.Errorf("report = %+v, want %s pruned", back.Report, path)
+		}
+	}
+}
