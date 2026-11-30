@@ -200,6 +200,9 @@ func run(request Request, seedOwned bool) (Result, error) {
 }
 
 func deploy(project, snapshotPath string, existing *state.State, manifest *state.Manifest, st state.State, strategy host.Strategy, bundles []string, preset string, prune, dryRun bool, seed seedOptions) (result Result, err error) {
+	if err := ensureWritableVersion(existing); err != nil {
+		return Result{}, err
+	}
 	if st.Architecture.Stance == "" {
 		st.Architecture.Stance = "custom"
 	}
