@@ -48,8 +48,8 @@ func TestMigrateWorkshopV1(t *testing.T) {
 	if !written.Setup.Complete || len(written.Setup.Pending) != 0 {
 		t.Errorf("setup = %+v, want complete", written.Setup)
 	}
-	if len(written.Stacks) != 1 || written.Stacks[0] != "node-scripts" {
-		t.Errorf("stacks = %v, want the stack ids", written.Stacks)
+	if len(written.Stacks) != 1 || written.Stacks[0].ID != "node-scripts" || written.Stacks[0].Profile != "node-scripts" {
+		t.Errorf("stacks = %v, want the stack objects", written.Stacks)
 	}
 
 	manifest, err := state.LoadManifest(filepath.Join(project, ".atlas", "manifest.json"))
@@ -116,6 +116,7 @@ func TestMigrateProducesGreenCheck(t *testing.T) {
 	if _, err := Migrate(MigrateRequest{Project: project, Confirm: confirmMigration}); err != nil {
 		t.Fatalf("Migrate() error = %v", err)
 	}
+	writeProjectFile(t, project, ".atlas/profiles/node-scripts.yaml", "name: node-scripts\nstack:\n  language: \"TypeScript\"\n")
 	report, err := Check(CheckRequest{Project: project})
 	if err != nil {
 		t.Fatalf("Check() after migration error = %v", err)
@@ -183,6 +184,7 @@ func TestMigrateCleansMatchingNewAndKeepsDivergent(t *testing.T) {
 		t.Errorf("scripts = %d, want 1", result.Plan.Scripts)
 	}
 
+	writeProjectFile(t, project, ".atlas/profiles/node-scripts.yaml", "name: node-scripts\nstack:\n  language: \"TypeScript\"\n")
 	report, err := Check(CheckRequest{Project: project})
 	if err != nil {
 		t.Fatalf("Check() after migration error = %v", err)

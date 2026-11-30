@@ -87,8 +87,18 @@ commands:
 	if _, err := Create(req); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
-	data := readProjectFile(t, project, ".opencode/agents/engineer.md")
-	if !strings.Contains(data, "go test ./...") || strings.Contains(data, "{{") {
+	matches, err := filepath.Glob(filepath.Join(project, ".opencode", "agents", "engineer-*.md"))
+	if err != nil {
+		t.Fatalf("Glob(engineer) error = %v", err)
+	}
+	if len(matches) != 1 {
+		t.Fatalf("engineer adapters = %v, want one per stack", matches)
+	}
+	data, err := os.ReadFile(matches[0])
+	if err != nil {
+		t.Fatalf("ReadFile(engineer) error = %v", err)
+	}
+	if !strings.Contains(string(data), "go test ./...") || strings.Contains(string(data), "{{") {
 		t.Errorf("generated role = %q, want the resolved command", data)
 	}
 }

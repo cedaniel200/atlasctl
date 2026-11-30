@@ -373,3 +373,38 @@ func TestDoctorUnreadableStateIsError(t *testing.T) {
 		t.Error("stderr is empty, want the inspection error")
 	}
 }
+
+func TestCheckAndDoctorShowStacksViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "backend/go.mod", "module example/backend\n")
+	writeCLIFile(t, project, "web/package.json", "{\"name\":\"web\"}\n")
+	writeCLIFile(t, project, "mobile/build.gradle.kts", "")
+	if _, _, code := runProject(t, project,
+		"--lang", "en", "create", "--host", "opencode", "--name", "mono",
+		"--description", "Monorepo", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev", "--stack", "mobile=mobile",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+
+	checkOut, _, _ := runProject(t, project, "--lang", "en", "check")
+	for _, line := range []string{
+		"stack backend: profile go (found) paths backend",
+		"stack mobile: profile unknown (found) paths mobile",
+		"stack web: profile node-scripts (found) paths web",
+	} {
+		if !strings.Contains(checkOut, line) {
+			t.Errorf("check output = %q, want %q", checkOut, line)
+		}
+	}
+
+	doctorOut, _, code := runProject(t, project, "--lang", "en", "doctor")
+	if code != ExitOK {
+		t.Fatalf("doctor exit code = %d, want %d", code, ExitOK)
+	}
+	for _, line := range []string{"Stacks:", "stack backend: profile go (found) paths backend"} {
+		if !strings.Contains(doctorOut, line) {
+			t.Errorf("doctor output = %q, want %q", doctorOut, line)
+		}
+	}
+}

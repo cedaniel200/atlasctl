@@ -1,6 +1,13 @@
 package setup
 
-import "strings"
+import (
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/cedaniel200/atlasctl/internal/state"
+)
 
 // FallbackProfile is the profile identifier used when no supported stack
 // marker exists. It is a pending profile, not a detected stack: its values are
@@ -73,5 +80,71 @@ func FallbackProposal() ProfileProposal {
 		PackageManager: "TBD",
 		Source:         "TBD",
 		Tests:          "TBD",
+	}
+}
+
+// DetectedStack is a stack found at the project root or in a first-level
+// directory, with the profile proposed by its markers.
+type DetectedStack struct {
+	Stack    state.Stack
+	Proposal ProfileProposal
+}
+
+// DetectStacks finds supported markers at the root and in first-level
+// directories. It never recurses and never invents a marker for an unsupported
+// stack.
+func DetectStacks(project string) []DetectedStack {
+	var detected []DetectedStack
+	if proposal, ok := DetectProfile(project); ok {
+		detected = append(detected, DetectedStack{
+			Stack:    state.Stack{ID: ProjectStackID(project), Profile: proposal.ID, Paths: []string{"."}},
+			Proposal: proposal,
+		})
+	}
+	entries, err := os.ReadDir(project)
+	if err != nil {
+		return detected
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || skipStackDir(entry.Name()) {
+			continue
+		}
+		directory := filepath.Join(project, entry.Name())
+		proposal, ok := DetectProfile(directory)
+		if !ok {
+			continue
+		}
+		detected = append(detected, DetectedStack{
+			Stack:    state.Stack{ID: entry.Name(), Profile: proposal.ID, Paths: []string{entry.Name()}},
+			Proposal: proposal,
+		})
+	}
+	sort.Slice(detected, func(i, j int) bool {
+		if detected[i].Stack.PrimaryPath() != detected[j].Stack.PrimaryPath() {
+			return detected[i].Stack.PrimaryPath() < detected[j].Stack.PrimaryPath()
+		}
+		return detected[i].Stack.ID < detected[j].Stack.ID
+	})
+	return detected
+}
+
+// ProjectStackID is the default stack id for a stack at the project root.
+func ProjectStackID(project string) string {
+	base := filepath.Base(filepath.Clean(project))
+	if base == "." || base == string(filepath.Separator) || base == "" {
+		return "root"
+	}
+	return base
+}
+
+func skipStackDir(name string) bool {
+	if strings.HasPrefix(name, ".") {
+		return true
+	}
+	switch name {
+	case "node_modules", "vendor":
+		return true
+	default:
+		return false
 	}
 }

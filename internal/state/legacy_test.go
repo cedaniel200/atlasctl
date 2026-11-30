@@ -44,8 +44,11 @@ func TestLoadMapsV1StateWithoutClaimingV2(t *testing.T) {
 	if loaded.Layout.Docs != "documentation" || loaded.Layout.Decisions != nil {
 		t.Errorf("layout = %+v, want docs and no decisions", loaded.Layout)
 	}
-	if len(loaded.Stacks) != 2 || loaded.Stacks[0] != "node-scripts" || loaded.Stacks[1] != "docs" {
+	if len(loaded.Stacks) != 2 || loaded.Stacks[0].ID != "node-scripts" || loaded.Stacks[1].ID != "docs" {
 		t.Errorf("stacks = %v, want the ids", loaded.Stacks)
+	}
+	if loaded.Stacks[0].Profile != "node-scripts" || loaded.Stacks[0].PrimaryPath() != "." {
+		t.Errorf("stack = %+v, want profile and root path", loaded.Stacks[0])
 	}
 	if loaded.Content.BundleVersion != "0.4.0" {
 		t.Errorf("content bundle version = %q, want the v1 template version", loaded.Content.BundleVersion)
@@ -123,8 +126,8 @@ func TestLoadV1WithStacksAsStrings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if len(loaded.Stacks) != 1 || loaded.Stacks[0] != "node-scripts" {
-		t.Errorf("stacks = %v, want the string form", loaded.Stacks)
+	if len(loaded.Stacks) != 1 || loaded.Stacks[0].ID != "node-scripts" || loaded.Stacks[0].Profile != "node-scripts" {
+		t.Errorf("stacks = %v, want the string form migrated to an object", loaded.Stacks)
 	}
 }
 

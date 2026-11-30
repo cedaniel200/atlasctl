@@ -136,5 +136,11 @@
   "setup.project_context_created": "Project context seeded: {path} (owned). Edit it freely; apply never overwrites it.",
   "setup.project_context_preserved": "Project context already exists and was preserved: {path}.",
   "setup.profile_created": "Profile seeded: {path} (owned). Commands are TBD; validate them before relying on the profile.",
-  "setup.profile_preserved": "Profile already exists and was preserved: {path}."
+  "setup.profile_preserved": "Profile already exists and was preserved: {path}.",
+  "cli.invalid_stack": "Invalid --stack value {value}; expected <id>=<path>.",
+  "check.stacks_title": "Stacks:",
+  "check.stack": "stack {id}: profile {profile} ({status}) paths {paths}",
+  "check.stack_found": "found",
+  "check.stack_missing": "missing",
+  "doctor.stacks": "Stacks:"
 }

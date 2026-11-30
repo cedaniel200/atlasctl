@@ -90,25 +90,31 @@ func legacyHostSource(source string) string {
 	}
 }
 
-func legacyStacks(raw json.RawMessage) ([]string, error) {
+func legacyStacks(raw json.RawMessage) (Stacks, error) {
 	if len(raw) == 0 || string(raw) == "null" {
-		return []string{}, nil
+		return Stacks{}, nil
 	}
 	var objects []struct {
 		ID string `json:"id"`
 	}
 	if err := json.Unmarshal(raw, &objects); err == nil {
-		stacks := make([]string, 0, len(objects))
+		stacks := make([]Stack, 0, len(objects))
 		for _, stack := range objects {
-			if stack.ID != "" {
-				stacks = append(stacks, stack.ID)
+			if stack.ID = strings.TrimSpace(stack.ID); stack.ID != "" {
+				stacks = append(stacks, Stack{ID: stack.ID, Profile: stack.ID, Paths: []string{"."}})
 			}
 		}
-		return stacks, nil
+		return normalizeStacks(stacks), nil
 	}
 	var names []string
 	if err := json.Unmarshal(raw, &names); err == nil {
-		return names, nil
+		stacks := make([]Stack, 0, len(names))
+		for _, name := range names {
+			if name = strings.TrimSpace(name); name != "" {
+				stacks = append(stacks, Stack{ID: name, Profile: name, Paths: []string{"."}})
+			}
+		}
+		return normalizeStacks(stacks), nil
 	}
 	return nil, fmt.Errorf("state: unsupported stacks format")
 }

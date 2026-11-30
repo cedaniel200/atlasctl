@@ -8,24 +8,25 @@ import (
 )
 
 func testContext() Context {
+	data := profile.Data{
+		Stack:     map[string]string{"language": "Go", "runtime": "TBD", "package_manager": "Go modules"},
+		Structure: map[string]string{"source": "cmd/", "tests": "."},
+		Commands: map[string]string{
+			"install": "N/A", "build": "go build ./...", "run": "", "test": "go test ./...",
+			"lint": "golangci-lint run", "quality": "go test ./...",
+		},
+		Quality: map[string]string{"crap_threshold": "6"},
+		QA:      map[string]string{"service_name": "api", "app_port": "8080", "health_path": "/health"},
+	}
 	return Context{
 		Name: "demo", Description: "Demo project", Domain: "Testing",
 		BasePackage: "example.com/demo", LanguageUser: "es", LanguageAgent: "en",
 		ArchitectureSummary: "Layered", ArchitectureNotes: "Domain points inward",
 		Preferences:   map[string]string{"openspec_commands": "ask", "orchestration": "orchestrated"},
-		Stacks:        []string{"go"},
+		Stacks:        []Stack{{ID: "go", ProfileID: "go", Paths: []string{"."}, Profile: data, Loaded: true}},
 		ProfileID:     "go",
 		ProfileLoaded: true,
-		Profile: profile.Data{
-			Stack:     map[string]string{"language": "Go", "runtime": "TBD", "package_manager": "Go modules"},
-			Structure: map[string]string{"source": "cmd/", "tests": "."},
-			Commands: map[string]string{
-				"install": "N/A", "build": "go build ./...", "run": "", "test": "go test ./...",
-				"lint": "golangci-lint run", "quality": "go test ./...",
-			},
-			Quality: map[string]string{"crap_threshold": "6"},
-			QA:      map[string]string{"service_name": "api", "app_port": "8080", "health_path": "/health"},
-		},
+		Profile:       data,
 	}
 }
 
@@ -79,6 +80,7 @@ func TestResolveRejectsMissingRequiredValue(t *testing.T) {
 
 func TestResolveRejectsMissingProfile(t *testing.T) {
 	context := testContext()
+	context.Stacks = nil
 	context.ProfileLoaded = false
 	context.Profile = profile.Data{}
 	if _, err := Resolve([]byte("{{STACK_SUMMARY}}"), "AGENTS.md", context); err == nil {
