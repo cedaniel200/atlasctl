@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/cedaniel200/atlasctl/internal/fsutil"
 )
@@ -16,6 +17,81 @@ const (
 	// MaxParallelAuto lets the engine derive the parallelism from the machine.
 	MaxParallelAuto = "auto"
 )
+
+// Stack is one stack declared in the project. Two stacks may share a profile;
+// their paths and adapter names still differ.
+type Stack struct {
+	ID      string   `json:"id"`
+	Profile string   `json:"profile"`
+	Paths   []string `json:"paths"`
+}
+
+// PrimaryPath is the first declared path, or the project root.
+func (s Stack) PrimaryPath() string {
+	if len(s.Paths) == 0 {
+		return "."
+	}
+	return s.Paths[0]
+}
+
+// Stacks is the declared stack list. It accepts both the legacy array of
+// profile ids and the object form, so existing projects keep loading.
+type Stacks []Stack
+
+// UnmarshalJSON maps a legacy string array to objects and normalizes the
+// object form.
+func (s *Stacks) UnmarshalJSON(data []byte) error {
+	if len(data) == 0 || string(data) == "null" {
+		*s = Stacks{}
+		return nil
+	}
+	var objects []Stack
+	if err := json.Unmarshal(data, &objects); err == nil {
+		*s = normalizeStacks(objects)
+		return nil
+	}
+	var names []string
+	if err := json.Unmarshal(data, &names); err == nil {
+		stacks := make([]Stack, 0, len(names))
+		for _, name := range names {
+			if name = strings.TrimSpace(name); name != "" {
+				stacks = append(stacks, Stack{ID: name, Profile: name, Paths: []string{"."}})
+			}
+		}
+		*s = normalizeStacks(stacks)
+		return nil
+	}
+	return fmt.Errorf("state: unsupported stacks format")
+}
+
+func normalizeStacks(stacks []Stack) Stacks {
+	out := make(Stacks, 0, len(stacks))
+	for _, stack := range stacks {
+		stack.ID = strings.TrimSpace(stack.ID)
+		stack.Profile = strings.TrimSpace(stack.Profile)
+		if stack.ID == "" {
+			stack.ID = stack.Profile
+		}
+		if stack.Profile == "" {
+			stack.Profile = stack.ID
+		}
+		if stack.ID == "" || stack.Profile == "" {
+			continue
+		}
+		if len(stack.Paths) == 0 {
+			stack.Paths = []string{"."}
+		}
+		for index, value := range stack.Paths {
+			value = strings.TrimSpace(value)
+			if value == "" {
+				value = "."
+			}
+			stack.Paths[index] = strings.ReplaceAll(value, "\\", "/")
+		}
+		out = append(out, stack)
+	}
+	return out
+}
 
 // State is the project state stored in .atlas/state.json.
 type State struct {
@@ -35,7 +111,7 @@ type State struct {
 	MaxParallel    string            `json:"max_parallel"`
 	Content        Content           `json:"content"`
 	Profile        string            `json:"profile"`
-	Stacks         []string          `json:"stacks"`
+	Stacks         Stacks            `json:"stacks"`
 	Packs          []string          `json:"packs"`
 	OptionalAgents []string          `json:"optional_agents"`
 	Architecture   Architecture      `json:"architecture"`
@@ -144,7 +220,7 @@ func (s *State) normalized() State {
 	out.Bundles = nonNil(out.Bundles)
 	out.Setup.Pending = nonNil(out.Setup.Pending)
 	out.Host.Evidence = nonNil(out.Host.Evidence)
-	out.Stacks = nonNil(out.Stacks)
+	out.Stacks = normalizeStacks(out.Stacks)
 	out.Packs = nonNil(out.Packs)
 	out.OptionalAgents = nonNil(out.OptionalAgents)
 	if out.Preferences == nil {

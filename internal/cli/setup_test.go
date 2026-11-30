@@ -384,3 +384,57 @@ func TestCreateReportsPreservedProfileViaCLI(t *testing.T) {
 		t.Errorf("profile = %q, want it untouched", got)
 	}
 }
+
+func TestCreateWithStackFlagViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "backend/go.mod", "module example/backend\n")
+	writeCLIFile(t, project, "web/package.json", "{\"name\":\"web\"}\n")
+	writeCLIFile(t, project, "mobile/build.gradle.kts", "")
+
+	_, errOut, code := runProject(t, project,
+		"create", "--host", "opencode", "--name", "mono",
+		"--description", "Monorepo", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev", "--stack", "mobile=mobile",
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	written := cliState(t, project)
+	if len(written.Stacks) != 3 {
+		t.Fatalf("stacks = %v, want three", written.Stacks)
+	}
+	want := map[string]string{"backend": "go", "web": "node-scripts", "mobile": "unknown"}
+	for _, stack := range written.Stacks {
+		if want[stack.ID] != stack.Profile {
+			t.Errorf("stack %q profile = %q, want %q", stack.ID, stack.Profile, want[stack.ID])
+		}
+	}
+}
+
+func TestCreateInvalidStackFlagViaCLI(t *testing.T) {
+	project := t.TempDir()
+	_, _, code := runProject(t, project, "create", "--host", "opencode", "--stack", "mobile")
+	if code != ExitUsage {
+		t.Errorf("exit code = %d, want %d", code, ExitUsage)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".atlas")); !os.IsNotExist(err) {
+		t.Errorf(".atlas was created on an invalid stack flag: %v", err)
+	}
+}
+
+func TestCreateProfileFlagWithMultipleStacksViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "a/go.mod", "module a\n")
+	writeCLIFile(t, project, "b/go.mod", "module b\n")
+	_, _, code := runProject(t, project,
+		"create", "--host", "opencode", "--name", "multi",
+		"--description", "Multi", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev", "--profile", "go",
+	)
+	if code != ExitError {
+		t.Errorf("exit code = %d, want %d", code, ExitError)
+	}
+	if _, err := os.Stat(filepath.Join(project, "AGENTS.md")); !os.IsNotExist(err) {
+		t.Errorf("AGENTS.md was written with an invalid profile override: %v", err)
+	}
+}

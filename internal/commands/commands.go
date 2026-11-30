@@ -89,6 +89,7 @@ type Result struct {
 	Hooks          hooks.Report
 	ProjectContext string
 	SeededProfile  string
+	ProfileSeeds   []ProfileSeed
 }
 
 // Create resolves the initial configuration and materializes the minimum.
@@ -219,30 +220,35 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
-	seededProfile, profileStatus, err := seedDetectedProfile(project, st.Profile, seed.Profile, selection.IDs)
+	stacksForSeed := st.Stacks
+	if len(stacksForSeed) == 0 && st.Profile != "" {
+		stacksForSeed = state.Stacks{{ID: st.Profile, Profile: st.Profile, Paths: []string{"."}}}
+	}
+	seededProfiles, profileSeeds, err := seedStackProfiles(project, stacksForSeed, seed.Profile, selection.IDs)
 	if err != nil {
 		return Result{}, err
 	}
-	if seededProfile != nil {
+	if len(seededProfiles) > 0 {
 		defer func() {
 			if err != nil {
-				_ = fsutil.RemoveProjectFile(project, seededProfile.Path)
+				for _, profile := range seededProfiles {
+					_ = fsutil.RemoveProjectFile(project, profile.Path)
+				}
 			}
 		}()
 	}
+	profileStatus := aggregateProfileStatus(profileSeeds)
 	selection.Snapshot, err = resolvePlaceholders(project, selection.Snapshot, st)
 	if err != nil {
 		return Result{}, err
 	}
 	settleStackPending(project, &st)
 	owned, projectContext := ownedContent(project, selection.Snapshot, seed.ProjectContext)
-	if seededProfile != nil {
-		owned = append(owned, *seededProfile)
-	}
+	owned = append(owned, seededProfiles...)
 
 	var artifacts []plan.Generated
 	if strategy != nil {
-		artifacts, err = strategy.Artifacts(host.Input{Snapshot: selection.Snapshot, Bundles: selection.IDs, OptionalAgents: st.OptionalAgents})
+		artifacts, err = strategy.Artifacts(host.Input{Snapshot: selection.Snapshot, Bundles: selection.IDs, OptionalAgents: st.OptionalAgents, Stacks: hostStackSpecs(project, selection.Snapshot, st)})
 		if err != nil {
 			return Result{}, err
 		}
@@ -308,6 +314,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 			Report:         preview(planned),
 			ProjectContext: projectContext,
 			SeededProfile:  profileStatus,
+			ProfileSeeds:   profileSeeds,
 		}, nil
 	}
 
@@ -354,7 +361,23 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		Hooks:          hookReport,
 		ProjectContext: projectContext,
 		SeededProfile:  profileStatus,
+		ProfileSeeds:   profileSeeds,
 	}, nil
+}
+
+func hostStackSpecs(project string, snapshot *content.Snapshot, st state.State) []host.Stack {
+	specs := make([]host.Stack, 0, len(st.Stacks))
+	for _, stack := range st.Stacks {
+		spec := host.Stack{
+			ID: stack.ID, Profile: stack.Profile,
+			Paths: append([]string(nil), stack.Paths...),
+		}
+		if loaded, ok, err := loadProfile(project, snapshot, stack.Profile); err == nil && ok {
+			spec.Commands = loaded.Commands
+		}
+		specs = append(specs, spec)
+	}
+	return specs
 }
 
 func manifestsMatch(existing, desired *state.Manifest, engineVersion string) bool {

@@ -34,6 +34,12 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 	for _, item := range report.Setup {
 		fmt.Fprintln(env.Stdout, setupLine(catalog, item))
 	}
+	if len(report.Stacks) > 0 {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckStacksTitle, nil))
+		for _, stack := range report.Stacks {
+			fmt.Fprintln(env.Stdout, stackLine(catalog, stack))
+		}
+	}
 	if report.Manifest == nil {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckManifestMissing, nil))
 	} else {
@@ -57,6 +63,21 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 		"count": strconv.Itoa(report.Recommendations),
 	}))
 	return ExitFindings
+}
+
+func stackLine(catalog i18n.Catalog, stack commands.StackStatus) string {
+	status := MsgCheckStackFound
+	if !stack.ProfileFound {
+		status = MsgCheckStackMissing
+	}
+	paths := strings.Join(stack.Paths, ", ")
+	if paths == "" {
+		paths = "."
+	}
+	return catalog.T(MsgCheckStack, map[string]string{
+		"id": stack.ID, "profile": stack.Profile,
+		"status": catalog.T(status, nil), "paths": paths,
+	})
 }
 
 func setupLine(catalog i18n.Catalog, item commands.SetupStatus) string {

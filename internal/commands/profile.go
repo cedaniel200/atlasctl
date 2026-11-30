@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/cedaniel200/atlasctl/internal/fsutil"
@@ -133,41 +134,83 @@ func WriteProfile(request ProfileWriteRequest) (ProfileWriteResult, error) {
 	return ProfileWriteResult{Path: path, Profile: request.Proposal.ID}, nil
 }
 
-// seedDetectedProfile writes the profile detected from the project markers as
-// adopter-owned project data. It only acts when the human did not choose a
-// profile and the detected file is absent; an existing file is preserved. The
-// bytes come from the same renderer used by profile detect, so the format is
-// not duplicated.
-func seedDetectedProfile(project, profileID string, enabled bool, bundles []string) (*plan.Owned, string, error) {
-	if !enabled || profileID == "" {
-		return nil, "", nil
+// ProfileSeed is one profile file created or preserved while applying a stack set.
+type ProfileSeed struct {
+	Path   string
+	Status string
+}
+
+// seedStackProfiles writes one profile per distinct profile used by the stacks
+// as adopter-owned project data. It only acts when the human did not choose a
+// profile and the file is absent; an existing file is preserved. The bytes come
+// from the same renderer used by profile detect, so the format is not
+// duplicated.
+func seedStackProfiles(project string, stacks state.Stacks, enabled bool, bundles []string) ([]plan.Owned, []ProfileSeed, error) {
+	if !enabled || len(stacks) == 0 {
+		return nil, nil, nil
 	}
-	proposal, ok := setup.DetectProfile(project)
+	seen := map[string]bool{}
+	var owned []plan.Owned
+	var seeds []ProfileSeed
+	for _, stack := range stacks {
+		profileID := stack.Profile
+		if profileID == "" || seen[profileID] {
+			continue
+		}
+		proposal, ok := setup.DetectProfile(filepath.Join(project, filepath.FromSlash(stack.PrimaryPath())))
+		switch {
+		case ok && proposal.ID == profileID:
+		case !ok && profileID == setup.FallbackProfile:
+			proposal = setup.FallbackProposal()
+		default:
+			// Another stack may share this profile and have the marker.
+			continue
+		}
+		seen[profileID] = true
+		path, err := ProfilePath(profileID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if ProfileExists(project, profileID) {
+			seeds = append(seeds, ProfileSeed{Path: path, Status: "preserved"})
+			continue
+		}
+		data := renderProfile(proposal)
+		if err := fsutil.WriteProjectFile(project, path, data); err != nil {
+			return nil, nil, err
+		}
+		bundle := ""
+		if len(bundles) > 0 {
+			bundle = bundles[0]
+		}
+		owned = append(owned, plan.Owned{
+			Path: path, Bundle: bundle, Origin: "profile", Data: data, Seed: true,
+		})
+		seeds = append(seeds, ProfileSeed{Path: path, Status: "created"})
+	}
+	sort.Slice(seeds, func(i, j int) bool { return seeds[i].Path < seeds[j].Path })
+	return owned, seeds, nil
+}
+
+func aggregateProfileStatus(seeds []ProfileSeed) string {
+	created := false
+	preserved := false
+	for _, seed := range seeds {
+		if seed.Status == "created" {
+			created = true
+		}
+		if seed.Status == "preserved" {
+			preserved = true
+		}
+	}
 	switch {
-	case ok && proposal.ID == profileID:
-	case !ok && profileID == setup.FallbackProfile:
-		proposal = setup.FallbackProposal()
+	case created:
+		return "created"
+	case preserved:
+		return "preserved"
 	default:
-		return nil, "", nil
+		return ""
 	}
-	path, err := ProfilePath(profileID)
-	if err != nil {
-		return nil, "", err
-	}
-	if ProfileExists(project, profileID) {
-		return nil, "preserved", nil
-	}
-	data := renderProfile(proposal)
-	if err := fsutil.WriteProjectFile(project, path, data); err != nil {
-		return nil, "", err
-	}
-	bundle := ""
-	if len(bundles) > 0 {
-		bundle = bundles[0]
-	}
-	return &plan.Owned{
-		Path: path, Bundle: bundle, Origin: "profile", Data: data, Seed: true,
-	}, "created", nil
 }
 
 func renderProfile(proposal setup.ProfileProposal) []byte {

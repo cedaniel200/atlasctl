@@ -60,39 +60,69 @@ func placeholderContext(project string, snapshot *content.Snapshot, st state.Sta
 		ArchitectureSummary: st.Architecture.Stance,
 		ArchitectureNotes:   st.Architecture.Notes,
 		Preferences:         st.Preferences,
-		Stacks:              append([]string(nil), st.Stacks...),
 		ProfileID:           st.Profile,
+		Stacks:              make([]placeholders.Stack, 0, len(st.Stacks)),
 	}
-	if st.Profile == "" {
-		return context, nil
+	for _, stack := range st.Stacks {
+		entry := placeholders.Stack{
+			ID: stack.ID, ProfileID: stack.Profile,
+			Paths: append([]string(nil), stack.Paths...),
+		}
+		loaded, ok, err := loadProfile(project, snapshot, stack.Profile)
+		if err != nil {
+			return placeholders.Context{}, err
+		}
+		if ok {
+			entry.Profile = loaded
+			entry.Loaded = true
+		}
+		context.Stacks = append(context.Stacks, entry)
 	}
-	relative, err := ProfilePath(st.Profile)
+	if st.Profile != "" {
+		loaded, ok, err := loadProfile(project, snapshot, st.Profile)
+		if err != nil {
+			return placeholders.Context{}, err
+		}
+		if ok {
+			context.Profile = loaded
+			context.ProfileLoaded = true
+		}
+	}
+	if len(context.Stacks) > 0 {
+		context.ProfileID = context.Stacks[0].ProfileID
+		context.Profile = context.Stacks[0].Profile
+		context.ProfileLoaded = context.Stacks[0].Loaded
+	}
+	return context, nil
+}
+
+func loadProfile(project string, snapshot *content.Snapshot, profileID string) (profile.Data, bool, error) {
+	if profileID == "" {
+		return profile.Data{}, false, nil
+	}
+	relative, err := ProfilePath(profileID)
 	if err != nil {
-		return placeholders.Context{}, err
+		return profile.Data{}, false, err
 	}
 	loaded, exists, err := profile.Load(filepath.Join(project, filepath.FromSlash(relative)))
 	if err != nil {
-		return placeholders.Context{}, err
-	}
-	if !exists {
-		for _, bundle := range snapshot.Bundles() {
-			file, ok := snapshot.Read(bundle.ID, relative)
-			if !ok {
-				continue
-			}
-			loaded, err = profile.Parse(file.Data)
-			if err != nil {
-				return placeholders.Context{}, err
-			}
-			exists = true
-			break
-		}
+		return profile.Data{}, false, err
 	}
 	if exists {
-		context.Profile = loaded
-		context.ProfileLoaded = true
+		return loaded, true, nil
 	}
-	return context, nil
+	for _, bundle := range snapshot.Bundles() {
+		file, ok := snapshot.Read(bundle.ID, relative)
+		if !ok {
+			continue
+		}
+		loaded, err = profile.Parse(file.Data)
+		if err != nil {
+			return profile.Data{}, false, err
+		}
+		return loaded, true, nil
+	}
+	return profile.Data{}, false, nil
 }
 
 // projectProfile reads the profile stored at the project's profile path.
@@ -111,17 +141,36 @@ func projectProfile(project, profileID string) (profile.Data, bool) {
 	return loaded, true
 }
 
-// stackValue renders the stack declared by the project profile for check. The
-// pending fallback has language TBD, so it reports TBD instead of the profile
-// id.
+// stackValue renders the declared stacks for check. Missing or TBD profiles
+// are shown as TBD instead of the profile id.
 func stackValue(project string, st *state.State) string {
+	if len(st.Stacks) > 0 {
+		parts := make([]string, 0, len(st.Stacks))
+		for _, stack := range st.Stacks {
+			value := "TBD"
+			if loaded, ok := projectProfile(project, stack.Profile); ok {
+				if summary := profileStackText(loaded); summary != "" {
+					value = summary
+				}
+			}
+			parts = append(parts, stack.ID+": "+value)
+		}
+		return strings.Join(parts, " · ")
+	}
 	loaded, ok := projectProfile(project, st.Profile)
 	if !ok {
 		return st.Profile
 	}
+	if summary := profileStackText(loaded); summary != "" {
+		return summary
+	}
+	return st.Profile
+}
+
+func profileStackText(loaded profile.Data) string {
 	language := strings.TrimSpace(loaded.Stack["language"])
 	if language == "" || language == "TBD" || language == "N/A" {
-		return language
+		return ""
 	}
 	runtime := strings.TrimSpace(loaded.Stack["runtime"])
 	if runtime == "" || runtime == "TBD" || runtime == "N/A" {
@@ -130,17 +179,22 @@ func stackValue(project string, st *state.State) string {
 	return language + " · " + runtime
 }
 
-// settleStackPending clears the stack pending flag when the project profile
-// declares a real stack language. The fallback profile keeps it pending, so a
-// later apply with a real profile is the exit path.
+// settleStackPending clears the stack pending flag when every declared stack
+// has a profile with a real language. The fallback or a missing profile keeps
+// it pending.
 func settleStackPending(project string, st *state.State) {
-	loaded, ok := projectProfile(project, st.Profile)
-	if !ok {
-		return
-	}
-	language := strings.TrimSpace(loaded.Stack["language"])
-	if language == "" || language == "TBD" || language == "N/A" {
-		return
+	if len(st.Stacks) == 0 {
+		loaded, ok := projectProfile(project, st.Profile)
+		if !ok || profileStackText(loaded) == "" {
+			return
+		}
+	} else {
+		for _, stack := range st.Stacks {
+			loaded, ok := projectProfile(project, stack.Profile)
+			if !ok || profileStackText(loaded) == "" {
+				return
+			}
+		}
 	}
 	pending := make([]string, 0, len(st.Setup.Pending))
 	for _, id := range st.Setup.Pending {

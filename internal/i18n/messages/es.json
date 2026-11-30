@@ -136,5 +136,11 @@
   "setup.project_context_created": "Contexto del proyecto sembrado: {path} (owned). Edítalo libremente; apply nunca lo sobrescribe.",
   "setup.project_context_preserved": "El contexto del proyecto ya existía y se conservó: {path}.",
   "setup.profile_created": "Perfil sembrado: {path} (owned). Los comandos son TBD; valídalos antes de confiar en el perfil.",
-  "setup.profile_preserved": "El perfil ya existía y se conservó: {path}."
+  "setup.profile_preserved": "El perfil ya existía y se conservó: {path}.",
+  "cli.invalid_stack": "Valor inválido para --stack {value}; se espera <id>=<path>.",
+  "check.stacks_title": "Stacks:",
+  "check.stack": "stack {id}: perfil {profile} ({status}) rutas {paths}",
+  "check.stack_found": "encontrado",
+  "check.stack_missing": "ausente",
+  "doctor.stacks": "Stacks:"
 }
