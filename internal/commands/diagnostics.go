@@ -11,6 +11,7 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/fsutil"
 	"github.com/cedaniel200/atlasctl/internal/hooks"
 	"github.com/cedaniel200/atlasctl/internal/host"
+	"github.com/cedaniel200/atlasctl/internal/projectlock"
 	"github.com/cedaniel200/atlasctl/internal/setup"
 	"github.com/cedaniel200/atlasctl/internal/spec"
 	"github.com/cedaniel200/atlasctl/internal/state"
@@ -69,6 +70,7 @@ type CheckReport struct {
 	Setup            []SetupStatus
 	Stacks           []StackStatus
 	Files            []FileStatus
+	Lock             projectlock.Status
 	Dispatcher       *FileStatus
 	Hooks            hooks.Report
 	HooksRecommended bool
@@ -95,6 +97,10 @@ func Check(request CheckRequest) (CheckReport, error) {
 	report := CheckReport{State: existing, Manifest: manifest}
 	report.Setup = setupStatuses(request.Project, existing)
 	report.Stacks = stackStatuses(request.Project, existing)
+	report.Lock, err = projectlock.Inspect(request.Project)
+	if err != nil {
+		return CheckReport{}, err
+	}
 	for _, item := range report.Setup {
 		if item.Pending {
 			report.Recommendations++
@@ -104,6 +110,9 @@ func Check(request CheckRequest) (CheckReport, error) {
 		if !stack.ProfileFound {
 			report.Recommendations++
 		}
+	}
+	if report.Lock.Exists && report.Lock.Stale {
+		report.Recommendations++
 	}
 
 	report.Hooks, err = hooks.Status(request.Project)
@@ -260,6 +269,7 @@ type DoctorReport struct {
 	Setup                  state.Setup
 	Profile                string
 	Stacks                 []StackStatus
+	Lock                   projectlock.Status
 	NextAction             string
 }
 
@@ -285,6 +295,10 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 		Setup:    existing.Setup,
 		Profile:  existing.Profile,
 		Stacks:   stackStatuses(request.Project, existing),
+	}
+	report.Lock, err = projectlock.Inspect(request.Project)
+	if err != nil {
+		return DoctorReport{}, err
 	}
 
 	resolution, err := host.Resolve(request.Project, "", request.Getenv)
@@ -354,6 +368,8 @@ func nextAction(report DoctorReport) string {
 	case report.Spec.Error != "" || report.LayoutError != "":
 		return "review"
 	case report.Hooks.Repository && report.Hooks.PathState == hooks.PathForeign:
+		return "review"
+	case report.Lock.Exists && report.Lock.Stale:
 		return "review"
 	case !report.Setup.Complete:
 		return "configure"
