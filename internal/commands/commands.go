@@ -134,6 +134,25 @@ func Configure(request Request) (Result, error) {
 	if existing == nil {
 		return Result{}, ErrNotConfigured
 	}
+	// A CLI language change must not invent a content language. When the project
+	// has none and the request only carries --lang, update the communication
+	// setting and leave the content and its pending question untouched.
+	if request.LangSet && reflect.DeepEqual(request.Answers, setup.Answers{}) && strings.TrimSpace(existing.Language.User) == "" {
+		if request.CLILanguage != "" {
+			existing.Language.CLI = request.CLILanguage
+		}
+		if existing.Language.Agent == "" {
+			existing.Language.Agent = "en"
+		}
+		if err := state.Save(filepath.Join(request.Project, ".atlas", "state.json"), existing); err != nil {
+			return Result{}, err
+		}
+		return Result{
+			State:    *existing,
+			Pending:  existing.Setup.Pending,
+			Complete: existing.Setup.Complete,
+		}, nil
+	}
 	return runLocked(request, false, lock != nil)
 }
 

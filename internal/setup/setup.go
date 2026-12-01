@@ -258,17 +258,27 @@ func resolveLanguage(request Request, resolved *state.State, pending map[string]
 
 	// --lang is the CLI language only: it never edits the content language of an
 	// existing project. A new project needs a content default, so it falls back to
-	// the CLI language when no content language has been recorded yet.
+	// the CLI language when no content language has been recorded yet. An
+	// existing project with no content language must resolve it explicitly.
 	if request.LangSet {
 		resolved.Language.CLI = cliLanguage
 		if resolved.Language.Agent == "" {
 			resolved.Language.Agent = "en"
 		}
 		if resolved.Language.User == "" {
-			resolved.Language.User = cliLanguage
-			delete(pending, PendingLanguage)
+			switch {
+			case request.Existing == nil:
+				resolved.Language.User = cliLanguage
+				delete(pending, PendingLanguage)
+			case request.Interactive && request.Prompter != nil:
+				// Fall through to the language question below.
+			default:
+				return fmt.Errorf("setup: content language is pending; pass --content-lang <es|en> or answer the language question")
+			}
 		}
-		return nil
+		if resolved.Language.User != "" {
+			return nil
+		}
 	}
 
 	if request.Existing != nil && request.Existing.Language.User != "" && !pending[PendingLanguage] {
