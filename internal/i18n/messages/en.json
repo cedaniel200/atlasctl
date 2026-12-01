@@ -173,5 +173,6 @@
   "migrate.hooks_inactive": "Hooks: not active (not a Git repository root or core.hooksPath is foreign); run apply after configuring Git.",
   "apply.dropped": "Dropped manifest entries: {paths}.",
   "check.context_missing": "Project context is referenced but missing: {path}. Run apply to restore it.",
-  "doctor.context_missing": "Project context referenced by AGENTS.md is missing: {path}."
+  "doctor.context_missing": "Project context referenced by AGENTS.md is missing: {path}.",
+  "check.version_error": "Version check: {error}"
 }

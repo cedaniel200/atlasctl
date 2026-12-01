@@ -57,6 +57,9 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 	if report.Lock.Exists {
 		fmt.Fprintln(env.Stdout, lockLine(catalog, report.Lock))
 	}
+	if report.VersionError != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckVersionError, map[string]string{"error": report.VersionError}))
+	}
 	if report.OverrideError != "" {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckOverrideError, map[string]string{"error": report.OverrideError}))
 	}

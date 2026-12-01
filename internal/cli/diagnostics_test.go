@@ -234,6 +234,36 @@ func TestDoctorViaCLI(t *testing.T) {
 	}
 }
 
+func TestCheckReportsVersionMismatchViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	_, _, code := runProject(t, project,
+		"--lang", "es", "create",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	written := cliState(t, project)
+	written.EngineVersion = "0.7.0"
+	if err := state.Save(filepath.Join(project, ".atlas", "state.json"), written); err != nil {
+		t.Fatalf("state.Save() error = %v", err)
+	}
+
+	out, errOut, code := runProject(t, project, "--lang", "es", "check")
+	if code != ExitFindings {
+		t.Fatalf("check exit code = %d, want %d: %s", code, ExitFindings, errOut)
+	}
+	catalog := i18n.New(i18n.Spanish)
+	if want := catalog.T(MsgCheckVersionError, map[string]string{
+		"error": "commands: project state requires atlasctl >= 0.7.0; this binary is " + commands.EngineVersion,
+	}); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+}
+
 func TestDoctorReportsVersionMismatchViaCLI(t *testing.T) {
 	project := t.TempDir()
 	writeCLIFile(t, project, "go.mod", "module example\n")

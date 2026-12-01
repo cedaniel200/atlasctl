@@ -85,6 +85,7 @@ type CheckReport struct {
 	Stacks            []StackStatus
 	Overrides         []OverrideStatus
 	OverrideError     string
+	VersionError      string
 	ContextMissing    string
 	Files             []FileStatus
 	Lock              projectlock.Status
@@ -120,6 +121,10 @@ func Check(request CheckRequest) (CheckReport, error) {
 	}
 
 	report := CheckReport{State: existing, Manifest: manifest, Lock: lock}
+	if err := ensureWritableVersion(existing, manifest); err != nil {
+		report.VersionError = err.Error()
+		report.Recommendations++
+	}
 	if needsMigration(existing, manifest) {
 		report.MigrationRequired = true
 		report.Setup = setupStatuses(request.Project, existing)

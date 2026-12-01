@@ -45,6 +45,7 @@ const (
 	MsgCheckTitle                   = "check.title"
 	MsgCheckMigrationRequired       = "check.migration_required"
 	MsgCheckContextMissing          = "check.context_missing"
+	MsgCheckVersionError            = "check.version_error"
 	MsgCheckSetupItem               = "check.setup_item"
 	MsgCheckStatePending            = "check.state.pending"
 	MsgCheckStateSet                = "check.state.set"

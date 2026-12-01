@@ -526,6 +526,29 @@ func TestCheckAndDoctorReportLockWithoutState(t *testing.T) {
 	}
 }
 
+func TestCheckReportsNewerProjectVersion(t *testing.T) {
+	project := t.TempDir()
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	written := readState(t, project)
+	written.EngineVersion = "0.7.0"
+	if err := state.Save(filepath.Join(project, ".atlas", "state.json"), written); err != nil {
+		t.Fatalf("state.Save() error = %v", err)
+	}
+
+	report, err := Check(CheckRequest{Project: project})
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if report.VersionError == "" || !strings.Contains(report.VersionError, "0.7.0") {
+		t.Errorf("version error = %q, want the newer project version", report.VersionError)
+	}
+	if report.Recommendations == 0 {
+		t.Error("check did not recommend acting on the version mismatch")
+	}
+}
+
 func TestCheckAndDoctorReportMigrationRequired(t *testing.T) {
 	project := t.TempDir()
 	writeV1State(t, project, "configured", "docs")
