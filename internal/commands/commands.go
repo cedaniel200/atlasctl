@@ -206,7 +206,7 @@ func Apply(request ApplyRequest) (Result, error) {
 	if len(bundles) == 0 && request.Preset == "" {
 		bundles = []string{setup.DefaultBundle}
 	}
-	return deploy(request.Project, request.Snapshot, existing, manifest, st, strategy, bundles, request.Preset, request.Prune, request.DryRun, seedOptions{}, lock != nil)
+	return deploy(request.Project, request.Snapshot, existing, manifest, st, strategy, bundles, request.Preset, request.Prune, request.DryRun, seedOptions{ProjectContext: true}, lock != nil)
 }
 
 func run(request Request, seedOwned bool) (Result, error) {
