@@ -76,6 +76,18 @@ func TestOverrideUsageViaCLI(t *testing.T) {
 	}
 }
 
+func TestOverrideRejectsGeneratedViaCLI(t *testing.T) {
+	project := t.TempDir()
+	createEmbeddedProject(t, project)
+	_, errOut, code := runProject(t, project, "override", ".atlas/hooks/pre-commit")
+	if code != ExitError {
+		t.Errorf("exit code = %d, want %d", code, ExitError)
+	}
+	if !strings.Contains(errOut, "generated") {
+		t.Errorf("stderr = %q, want the generated explanation", errOut)
+	}
+}
+
 func TestCheckDoesNotReportFreshOverrideAsStaleViaCLI(t *testing.T) {
 	project := t.TempDir()
 	createEmbeddedProject(t, project)

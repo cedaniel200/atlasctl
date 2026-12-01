@@ -121,4 +121,7 @@ func TestOverrideErrors(t *testing.T) {
 	if _, err := Override(OverrideRequest{Project: project, Path: "docs/project-context.md"}); err == nil || !strings.Contains(err.Error(), "owned") {
 		t.Errorf("Override(owned) error = %v, want an owned error", err)
 	}
+	if _, err := Override(OverrideRequest{Project: project, Path: ".atlas/hooks/pre-commit"}); err == nil || !strings.Contains(err.Error(), "generated") {
+		t.Errorf("Override(generated) error = %v, want a generated error", err)
+	}
 }
