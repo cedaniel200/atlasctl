@@ -85,6 +85,7 @@ func runSetup(options options, env Env, catalog i18n.Catalog) int {
 			}
 		}
 	}
+	printConfigNotes(catalog, env, result.ConfigNotes)
 	if result.Report != nil {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupReport, map[string]string{
 			"updated":   strconv.Itoa(len(result.Report.Updated)),
