@@ -109,6 +109,47 @@ func TestCreatePreservesExistingDetectedProfile(t *testing.T) {
 	}
 }
 
+func TestCreateSeedsExplicitDetectedProfile(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	answers := fullStackAnswers()
+	answers.Profile = "go"
+	req := request(t, project, answers)
+	req.Snapshot = stackSnapshot(t)
+
+	result, err := Create(req)
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if result.SeededProfile != "created" {
+		t.Errorf("SeededProfile = %q, want created", result.SeededProfile)
+	}
+	if got := readProjectFile(t, project, ".atlas/profiles/go.yaml"); !strings.Contains(got, `language: "Go"`) {
+		t.Errorf("profile = %q, want the detected Go profile", got)
+	}
+	if got := readProjectFile(t, project, "AGENTS.md"); !strings.Contains(got, "Go") {
+		t.Errorf("AGENTS.md = %q, want the detected profile", got)
+	}
+}
+
+func TestCreateWithMissingExplicitProfileFailsClearly(t *testing.T) {
+	project := t.TempDir()
+	answers := fullStackAnswers()
+	answers.Profile = "custom"
+	req := request(t, project, answers)
+	req.Snapshot = stackSnapshot(t)
+
+	_, err := Create(req)
+	if err == nil {
+		t.Fatal("Create() error = nil, want the missing profile error")
+	}
+	for _, want := range []string{`profile "custom" is missing`, ".atlas/profiles/custom.yaml"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %q, want %q", err, want)
+		}
+	}
+}
+
 func TestCreateDoesNotSeedWithExplicitProfile(t *testing.T) {
 	project := t.TempDir()
 	writeProjectFile(t, project, "go.mod", "module example\n")

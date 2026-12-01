@@ -49,10 +49,12 @@ var contentRoutes = []string{
 
 // seedOptions declares which adopter-owned files the command may seed: the
 // project context and the detected stack profile. Apply and configure never
-// seed; create and adopt seed only when the human did not choose a profile.
+// seed; create and adopt may. ProfileRequired makes an explicit --profile fail
+// clearly when neither the project nor the snapshot provides the file.
 type seedOptions struct {
-	ProjectContext bool
-	Profile        bool
+	ProjectContext  bool
+	Profile         bool
+	ProfileRequired bool
 }
 
 // Request is the input of create, adopt or configure.
@@ -240,7 +242,8 @@ func runLocked(request Request, seedOwned, lockHeld bool) (Result, error) {
 		return Result{}, err
 	}
 	seed := seedOptions{ProjectContext: seedOwned}
-	seed.Profile = request.Answers.Profile == ""
+	seed.Profile = seedOwned
+	seed.ProfileRequired = request.Answers.Profile != ""
 	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false, seed, lockHeld)
 }
 
@@ -289,6 +292,11 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	seededProfiles, profileSeeds, err := seedStackProfiles(project, stacksForSeed, seed.Profile, selection.IDs)
 	if err != nil {
 		return Result{}, err
+	}
+	if seed.ProfileRequired {
+		if err := requireStackProfiles(project, selection.Snapshot, stacksForSeed); err != nil {
+			return Result{}, err
+		}
 	}
 	if len(seededProfiles) > 0 {
 		defer func() {
@@ -455,6 +463,24 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		ProfileSeeds:   profileSeeds,
 		ConfigNotes:    configNotes,
 	}, nil
+}
+
+func requireStackProfiles(project string, snapshot *content.Snapshot, stacks state.Stacks) error {
+	for _, stack := range stacks {
+		_, ok, err := loadProfile(project, snapshot, stack.Profile)
+		if err != nil {
+			return err
+		}
+		if ok {
+			continue
+		}
+		path, pathErr := ProfilePath(stack.Profile)
+		if pathErr != nil {
+			return pathErr
+		}
+		return fmt.Errorf("commands: profile %q is missing: add %s or choose a profile detected from the project", stack.Profile, path)
+	}
+	return nil
 }
 
 func hostStackSpecs(project string, snapshot *content.Snapshot, st state.State) ([]host.Stack, error) {
