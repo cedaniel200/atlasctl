@@ -220,3 +220,30 @@ func TestApplyErrorTextStaysEnglishWithSpanishCLI(t *testing.T) {
 		t.Errorf("stderr = %q, want the localized wrapper with the English error", errOut)
 	}
 }
+
+func TestApplyReportsDivergentPathsViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	if _, _, code := runProject(t, project,
+		"create", "--host", "opencode", "--name", "demo",
+		"--description", "Demo", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	writeCLIFile(t, project, "AGENTS.md", "edited by the adopter\n")
+
+	out, errOut, code := runProject(t, project, "--lang", "en", "apply")
+	if code != ExitOK {
+		t.Fatalf("apply exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	catalog := i18n.New(i18n.English)
+	for _, id := range []string{MsgApplyDivergentPaths, MsgApplyDivergentAction} {
+		if want := catalog.T(id, map[string]string{"paths": "AGENTS.md"}); !strings.Contains(out, want) {
+			t.Errorf("stdout = %q, want %q", out, want)
+		}
+	}
+	if got := readCLIFile(t, project, "AGENTS.md"); got != "edited by the adopter\n" {
+		t.Errorf("AGENTS.md = %q, want the adopter edit preserved", got)
+	}
+}

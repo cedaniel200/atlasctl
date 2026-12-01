@@ -146,5 +146,7 @@
   "apply.preserved": "Conservados fuera del manifiesto: {paths}.",
   "check.lock": "lock {path}: pid {pid}, iniciado {started} ({state}); si no hay ningún atlasctl en ejecución, elimina {path}.",
   "check.lock_active": "activo",
-  "check.lock_stale": "obsoleto"
+  "check.lock_stale": "obsoleto",
+  "apply.divergent_paths": "Archivos divergentes: {paths}.",
+  "apply.divergent_action": "Revísalos; si un cambio es intencional, conviértelo en override. El contenido generado es del motor y se regeneró."
 }
