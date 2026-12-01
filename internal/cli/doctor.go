@@ -35,6 +35,14 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 		return ExitError
 	}
 
+	if report.NotConfigured {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorTitle, nil))
+		if report.Lock.Exists {
+			fmt.Fprintln(env.Stdout, lockLine(catalog, report.Lock))
+		}
+		fmt.Fprintln(env.Stderr, catalog.T(MsgDoctorNotConfigured, nil))
+		return ExitUsage
+	}
 	if report.MigrationRequired {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorTitle, nil))
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorBinary, map[string]string{"version": commands.EngineVersion}))
@@ -119,6 +127,9 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorLayoutError, map[string]string{"error": report.LayoutError}))
 	} else {
 		fmt.Fprintln(env.Stdout, layoutLine(catalog, report.Layout.Docs, report.Layout.Decisions))
+	}
+	if report.ContextMissing != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorContextMissing, map[string]string{"path": report.ContextMissing}))
 	}
 	if report.Setup.Complete {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorSetupComplete, nil))

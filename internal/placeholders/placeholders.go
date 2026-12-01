@@ -92,9 +92,9 @@ func (c Context) value(token string) (string, error) {
 	case "PROJECT_NAME":
 		return required(c.Name)
 	case "ONE_LINE_DESCRIPTION":
-		return required(c.Description)
+		return pendingOrTBD(c.Description), nil
 	case "DOMAIN_SUMMARY":
-		return required(c.Domain)
+		return pendingOrTBD(c.Domain), nil
 	case "PACKAGE_BASE":
 		return optional(c.BasePackage), nil
 	case "LANGUAGE_USER":
@@ -176,6 +176,17 @@ func optional(value string) string {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return "N/A"
+	}
+	return value
+}
+
+// pendingOrTBD keeps a project operational while its identity is pending: the
+// contract renders TBD instead of failing, and check reports the pending
+// question.
+func pendingOrTBD(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "TBD"
 	}
 	return value
 }

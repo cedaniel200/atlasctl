@@ -11,6 +11,7 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/commands"
 	"github.com/cedaniel200/atlasctl/internal/hooks"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
+	"github.com/cedaniel200/atlasctl/internal/projectlock"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
@@ -233,6 +234,36 @@ func TestDoctorViaCLI(t *testing.T) {
 	}
 }
 
+func TestCheckReportsVersionMismatchViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	_, _, code := runProject(t, project,
+		"--lang", "es", "create",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	written := cliState(t, project)
+	written.EngineVersion = "0.7.0"
+	if err := state.Save(filepath.Join(project, ".atlas", "state.json"), written); err != nil {
+		t.Fatalf("state.Save() error = %v", err)
+	}
+
+	out, errOut, code := runProject(t, project, "--lang", "es", "check")
+	if code != ExitFindings {
+		t.Fatalf("check exit code = %d, want %d: %s", code, ExitFindings, errOut)
+	}
+	catalog := i18n.New(i18n.Spanish)
+	if want := catalog.T(MsgCheckVersionError, map[string]string{
+		"error": "commands: project state requires atlasctl >= 0.7.0; this binary is " + commands.EngineVersion,
+	}); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+}
+
 func TestDoctorReportsVersionMismatchViaCLI(t *testing.T) {
 	project := t.TempDir()
 	writeCLIFile(t, project, "go.mod", "module example\n")
@@ -330,6 +361,36 @@ func writeCLIV1Project(t *testing.T, project string) {
 }
 `)
 	writeCLIFile(t, project, "AGENTS.md", "base\n")
+}
+
+func TestCheckAndDoctorReportLockWithoutStateViaCLI(t *testing.T) {
+	project := t.TempDir()
+	if _, _, code := runProject(t, project, "create", "--host", "opencode"); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	if err := os.Remove(filepath.Join(project, ".atlas", "state.json")); err != nil {
+		t.Fatalf("Remove(state) error = %v", err)
+	}
+	lock, err := projectlock.Acquire(project)
+	if err != nil {
+		t.Fatalf("Acquire() error = %v", err)
+	}
+	defer func() { _ = lock.Release() }()
+
+	out, errOut, code := runProject(t, project, "--lang", "en", "check")
+	if code != ExitUsage {
+		t.Fatalf("check exit code = %d, want %d", code, ExitUsage)
+	}
+	if !strings.Contains(out, ".atlas/lock") || !strings.Contains(errOut, i18n.New(i18n.English).T(MsgCheckNotConfigured, nil)) {
+		t.Errorf("check stdout/stderr = %q / %q, want the lock and not-configured message", out, errOut)
+	}
+	out, errOut, code = runProject(t, project, "--lang", "en", "doctor")
+	if code != ExitUsage {
+		t.Fatalf("doctor exit code = %d, want %d", code, ExitUsage)
+	}
+	if !strings.Contains(out, ".atlas/lock") || !strings.Contains(errOut, i18n.New(i18n.English).T(MsgDoctorNotConfigured, nil)) {
+		t.Errorf("doctor stdout/stderr = %q / %q, want the lock and not-configured message", out, errOut)
+	}
 }
 
 func TestCheckReportsMigrationRequiredViaCLI(t *testing.T) {

@@ -120,22 +120,26 @@ func TestCreateStopsOnUnknownPlaceholderWithoutWriting(t *testing.T) {
 	}
 }
 
-func TestCreateStopsOnMissingRequiredPlaceholderValue(t *testing.T) {
+func TestCreateRendersPendingDescriptionAsTBD(t *testing.T) {
 	snapshot := t.TempDir()
 	writeProjectFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
-	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{ONE_LINE_DESCRIPTION}}\n")
+	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{ONE_LINE_DESCRIPTION}}\n")
 	project := t.TempDir()
 	st := resolvedState()
 	st.Description = ""
 	writeStateValue(t, project, st)
 	req := request(t, project, setup.Answers{})
 	req.Snapshot = snapshot
-	_, err := Create(req)
-	if err == nil || !strings.Contains(err.Error(), "ONE_LINE_DESCRIPTION") {
-		t.Fatalf("Create() error = %v, want the missing marker", err)
+	if _, err := Create(req); err != nil {
+		t.Fatalf("Create() error = %v", err)
 	}
-	if _, statErr := os.Stat(filepath.Join(project, "AGENTS.md")); !errors.Is(statErr, os.ErrNotExist) {
-		t.Errorf("AGENTS.md was written: %v", statErr)
+	agents := readProjectFile(t, project, "AGENTS.md")
+	if !strings.Contains(agents, "TBD") {
+		t.Errorf("AGENTS.md = %q, want TBD for the pending description", agents)
+	}
+	written := readState(t, project)
+	if written.Description != "" || !hasPending(written.Setup.Pending, setup.PendingDescription) {
+		t.Errorf("state = %+v, want the description pending", written)
 	}
 }
 
@@ -218,18 +222,22 @@ commands:
 	}
 }
 
-func TestCreateWithIncompleteIdentityFailsOnFirstMarker(t *testing.T) {
+func TestCreateWithIncompleteIdentityRendersTBD(t *testing.T) {
 	snapshot := t.TempDir()
 	writeProjectFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
-	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{ONE_LINE_DESCRIPTION}}\n")
+	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{ONE_LINE_DESCRIPTION}}\n\n{{DOMAIN_SUMMARY}}\n")
 	project := t.TempDir()
 	req := request(t, project, setup.Answers{Host: "opencode"})
 	req.Snapshot = snapshot
-	_, err := Create(req)
-	if err == nil || !strings.Contains(err.Error(), "ONE_LINE_DESCRIPTION") || !strings.Contains(err.Error(), "AGENTS.md") {
-		t.Fatalf("Create() error = %v, want the missing identity marker", err)
+	if _, err := Create(req); err != nil {
+		t.Fatalf("Create() error = %v", err)
 	}
-	if _, statErr := os.Stat(filepath.Join(project, "AGENTS.md")); !errors.Is(statErr, os.ErrNotExist) {
-		t.Errorf("AGENTS.md was written: %v", statErr)
+	agents := readProjectFile(t, project, "AGENTS.md")
+	if strings.Count(agents, "TBD") < 2 {
+		t.Errorf("AGENTS.md = %q, want TBD for description and domain", agents)
+	}
+	written := readState(t, project)
+	if !hasPending(written.Setup.Pending, setup.PendingDescription) || !hasPending(written.Setup.Pending, setup.PendingDomain) {
+		t.Errorf("pending = %v, want description and domain", written.Setup.Pending)
 	}
 }
