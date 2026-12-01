@@ -11,6 +11,7 @@ import (
 
 	"github.com/cedaniel200/atlasctl/internal/content"
 	"github.com/cedaniel200/atlasctl/internal/hooks"
+	"github.com/cedaniel200/atlasctl/internal/projectlock"
 	"github.com/cedaniel200/atlasctl/internal/setup"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
@@ -492,6 +493,36 @@ func TestDoctorReportsStaleOverride(t *testing.T) {
 	}
 	if report.NextAction != "review" {
 		t.Errorf("next action = %q, want review for a stale override", report.NextAction)
+	}
+}
+
+func TestCheckAndDoctorReportLockWithoutState(t *testing.T) {
+	for _, corrupt := range []bool{false, true} {
+		project := t.TempDir()
+		if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
+			t.Fatalf("Create() error = %v", err)
+		}
+		statePath := filepath.Join(project, ".atlas", "state.json")
+		if corrupt {
+			if err := os.WriteFile(statePath, []byte("{ corrupt\n"), 0o644); err != nil {
+				t.Fatalf("WriteFile(state) error = %v", err)
+			}
+		} else if err := os.Remove(statePath); err != nil {
+			t.Fatalf("Remove(state) error = %v", err)
+		}
+		lock, err := projectlock.Acquire(project)
+		if err != nil {
+			t.Fatalf("Acquire() error = %v", err)
+		}
+		check, checkErr := Check(CheckRequest{Project: project})
+		doctor, doctorErr := Doctor(DoctorRequest{Project: project, Getenv: emptyEnv})
+		_ = lock.Release()
+		if checkErr != nil || doctorErr != nil {
+			t.Fatalf("Check()/Doctor() errors = %v / %v", checkErr, doctorErr)
+		}
+		if !check.NotConfigured || !check.Lock.Exists || !doctor.NotConfigured || !doctor.Lock.Exists {
+			t.Errorf("corrupt=%v check=%+v doctor=%+v, want the lock reported before not configured", corrupt, check, doctor)
+		}
 	}
 }
 

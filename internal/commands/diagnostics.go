@@ -88,6 +88,7 @@ type CheckReport struct {
 	ContextMissing    string
 	Files             []FileStatus
 	Lock              projectlock.Status
+	NotConfigured     bool
 	Dispatcher        *FileStatus
 	Hooks             hooks.Report
 	HooksRecommended  bool
@@ -103,33 +104,32 @@ func Check(request CheckRequest) (CheckReport, error) {
 	if request.Project == "" {
 		return CheckReport{}, errors.New("commands: project root is required")
 	}
-	existing, manifest, err := loadExistingAny(request.Project)
+	lock, err := projectlock.Inspect(request.Project)
 	if err != nil {
 		return CheckReport{}, err
 	}
-	if existing == nil {
+	existing, manifest, err := loadExistingAny(request.Project)
+	if err != nil || existing == nil {
+		if lock.Exists {
+			return CheckReport{Lock: lock, NotConfigured: true}, nil
+		}
+		if err != nil {
+			return CheckReport{}, err
+		}
 		return CheckReport{}, ErrNotConfigured
 	}
 
-	report := CheckReport{State: existing, Manifest: manifest}
+	report := CheckReport{State: existing, Manifest: manifest, Lock: lock}
 	if needsMigration(existing, manifest) {
 		report.MigrationRequired = true
 		report.Setup = setupStatuses(request.Project, existing)
 		report.Stacks = stackStatuses(request.Project, existing)
-		report.Lock, err = projectlock.Inspect(request.Project)
-		if err != nil {
-			return CheckReport{}, err
-		}
 		report.Recommendations = 1
 		return report, nil
 	}
 	report.Setup = setupStatuses(request.Project, existing)
 	report.Stacks = stackStatuses(request.Project, existing)
 	report.Overrides, report.OverrideError = overrideStatuses(request, existing, manifest)
-	report.Lock, err = projectlock.Inspect(request.Project)
-	if err != nil {
-		return CheckReport{}, err
-	}
 	for _, item := range report.Setup {
 		if item.Pending {
 			report.Recommendations++
@@ -403,6 +403,7 @@ type DoctorReport struct {
 	BundleVersion          string
 	MigrationRequired      bool
 	ContextMissing         string
+	NotConfigured          bool
 	Lock                   projectlock.Status
 	NextAction             string
 }
@@ -414,11 +415,18 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 	if request.Project == "" {
 		return DoctorReport{}, errors.New("commands: project root is required")
 	}
-	existing, manifest, err := loadExistingAny(request.Project)
+	lock, err := projectlock.Inspect(request.Project)
 	if err != nil {
 		return DoctorReport{}, err
 	}
-	if existing == nil {
+	existing, manifest, err := loadExistingAny(request.Project)
+	if err != nil || existing == nil {
+		if lock.Exists {
+			return DoctorReport{Lock: lock, NotConfigured: true}, nil
+		}
+		if err != nil {
+			return DoctorReport{}, err
+		}
 		return DoctorReport{}, ErrNotConfigured
 	}
 
@@ -430,13 +438,10 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 		Profile:       existing.Profile,
 		Stacks:        stackStatuses(request.Project, existing),
 		BundleVersion: existing.Content.BundleVersion,
+		Lock:          lock,
 	}
 	if needsMigration(existing, manifest) {
 		report.MigrationRequired = true
-		report.Lock, err = projectlock.Inspect(request.Project)
-		if err != nil {
-			return DoctorReport{}, err
-		}
 		report.NextAction = "migrate"
 		return report, nil
 	}
@@ -447,10 +452,6 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 		Project:  request.Project,
 		Snapshot: request.Snapshot,
 	}, existing, manifest)
-	report.Lock, err = projectlock.Inspect(request.Project)
-	if err != nil {
-		return DoctorReport{}, err
-	}
 	if manifest != nil {
 		classified, err := classify.Classify(manifest, fsutil.RootReader{Root: request.Project})
 		if err != nil {
