@@ -127,6 +127,8 @@ const (
 	MsgMigratePlan                  = "migrate.plan"
 	MsgMigrateConfirm               = "migrate.confirm"
 	MsgMigrateDone                  = "migrate.done"
+	MsgMigrateHooksActive           = "migrate.hooks_active"
+	MsgMigrateHooksInactive         = "migrate.hooks_inactive"
 	MsgMigrateAlready               = "migrate.already"
 	MsgMigrateConfirmationRequired  = "migrate.confirmation_required"
 	MsgMigrateCancelled             = "migrate.cancelled"

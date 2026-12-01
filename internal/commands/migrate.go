@@ -149,12 +149,12 @@ func Migrate(request MigrateRequest) (MigrateResult, error) {
 	if err := writeDispatcher(request.Project, dispatcher, &dispatcherState); err != nil {
 		return MigrateResult{}, migrationError(err)
 	}
-	hookStatus, err := hooks.Status(request.Project)
+	hookReport, err := hooks.Install(request.Project)
 	if err != nil {
 		rollbackDispatcher(request.Project, dispatcherState)
 		return MigrateResult{}, migrationError(err)
 	}
-	translatedState.Hooks.Installed = hookStatus.Active
+	translatedState.Hooks.Installed = hookReport.Active
 	if err := state.SaveManifest(manifestPath, translatedManifest); err != nil {
 		rollbackDispatcher(request.Project, dispatcherState)
 		return MigrateResult{}, migrationError(err)

@@ -49,6 +49,9 @@ func TestMigrateYesViaCLI(t *testing.T) {
 	if !strings.Contains(out, "Migration complete.") {
 		t.Errorf("stdout = %q, want the completion line", out)
 	}
+	if want := catalog.T(MsgMigrateHooksInactive, nil); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
 	if written := cliState(t, project); written.SchemaVersion != state.SchemaVersion {
 		t.Errorf("schema = %d, want %d", written.SchemaVersion, state.SchemaVersion)
 	}

@@ -253,6 +253,33 @@ func TestMigrateCleansMatchingNewAndKeepsDivergent(t *testing.T) {
 	}
 }
 
+func TestMigrateActivatesHooks(t *testing.T) {
+	project := initDiagnosticsRepo(t)
+	writeV1State(t, project, "configured", "docs")
+	writeV1Manifest(t, project, "0.4.0", map[string]v1File{
+		"AGENTS.md": {Origin: "core", SHA256: content.Checksum([]byte("base\n")), Ownership: "managed"},
+	})
+	writeProjectFile(t, project, "AGENTS.md", "base\n")
+
+	result, err := Migrate(MigrateRequest{Project: project, Confirm: confirmMigration})
+	if err != nil {
+		t.Fatalf("Migrate() error = %v", err)
+	}
+	status, err := hooks.Status(project)
+	if err != nil {
+		t.Fatalf("hooks.Status() error = %v", err)
+	}
+	if !status.Active || !status.GuardsDir || status.PathState != hooks.PathHarness {
+		t.Errorf("hooks = %+v, want active with guards and core.hooksPath", status)
+	}
+	if !result.State.Hooks.Installed {
+		t.Error("migration state did not record the active hooks")
+	}
+	if _, err := os.Stat(filepath.Join(project, filepath.FromSlash(hooks.GuardsDir))); err != nil {
+		t.Errorf("guards.d was not created: %v", err)
+	}
+}
+
 func TestMigrateStopsOnIncompleteManifest(t *testing.T) {
 	project := t.TempDir()
 	writeV1State(t, project, "configured", "docs")

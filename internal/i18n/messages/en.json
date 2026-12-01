@@ -168,5 +168,7 @@
   "doctor.version_error": "Version check: {error}",
   "check.migration_required": "This project uses schema v1; run `atlasctl migrate` before applying content.",
   "doctor.migration_required": "Migration required: this project uses schema v1; run `atlasctl migrate`.",
-  "doctor.next.migrate": "Next action: run atlasctl migrate."
+  "doctor.next.migrate": "Next action: run atlasctl migrate.",
+  "migrate.hooks_active": "Hooks: active at .atlas/hooks; guards.d is ready.",
+  "migrate.hooks_inactive": "Hooks: not active (not a Git repository root or core.hooksPath is foreign); run apply after configuring Git."
 }
