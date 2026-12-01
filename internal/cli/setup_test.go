@@ -438,3 +438,20 @@ func TestCreateProfileFlagWithMultipleStacksViaCLI(t *testing.T) {
 		t.Errorf("AGENTS.md was written with an invalid profile override: %v", err)
 	}
 }
+
+func TestCreateWithProjectEvidenceNonInteractiveFails(t *testing.T) {
+	project := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(project, ".claude"), 0o755); err != nil {
+		t.Fatalf("MkdirAll(.claude) error = %v", err)
+	}
+	_, errOut, code := runProject(t, project, "create")
+	if code != ExitError {
+		t.Fatalf("exit code = %d, want %d", code, ExitError)
+	}
+	if !strings.Contains(errOut, "--host claude") {
+		t.Errorf("stderr = %q, want the claude confirmation", errOut)
+	}
+	if _, err := os.Stat(filepath.Join(project, "AGENTS.md")); !os.IsNotExist(err) {
+		t.Errorf("AGENTS.md was written without confirming the host: %v", err)
+	}
+}

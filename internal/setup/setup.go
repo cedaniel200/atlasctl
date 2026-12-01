@@ -158,24 +158,42 @@ func resolveHost(request Request, resolved *state.State, pending map[string]bool
 	if err != nil {
 		return nil, err
 	}
-	if !resolution.NeedsQuestion() && resolution.Host != "" {
-		strategy, err := host.Lookup(resolution.Host)
-		if err != nil {
-			return nil, err
+	if resolution.Host != "" && resolution.Reason != host.ReasonProject {
+		return chooseHost(resolution, resolved, pending)
+	}
+
+	if resolution.Reason == host.ReasonProject {
+		if request.Interactive && request.Prompter != nil {
+			answer, err := ask(request, "setup.prompt.host", map[string]string{
+				"choices":  joinChoices(host.IDs()),
+				"default":  resolution.Host,
+				"detected": hostDetectionHint(resolution),
+			}, resolution.Host)
+			if err != nil {
+				return nil, err
+			}
+			if answer == "" || answer == "none" {
+				pending[PendingHost] = true
+				resolved.Host = state.Host{Evidence: []string{}}
+				return nil, nil
+			}
+			strategy, err := host.Lookup(answer)
+			if err != nil {
+				return nil, err
+			}
+			resolved.Host = state.Host{ID: strategy.ID(), Source: "question", Evidence: []string{}}
+			delete(pending, PendingHost)
+			return strategy, nil
 		}
-		resolved.Host = state.Host{
-			ID:       resolution.Host,
-			Source:   hostSource(resolution.Reason),
-			Evidence: hostEvidence(resolution.Evidence),
-		}
-		delete(pending, PendingHost)
-		return strategy, nil
+		return nil, fmt.Errorf("setup: project evidence suggests host %q; confirm with --host %s (supported: %s)",
+			resolution.Host, resolution.Host, strings.Join(host.IDs(), ", "))
 	}
 
 	if request.Interactive && request.Prompter != nil {
 		answer, err := ask(request, "setup.prompt.host", map[string]string{
-			"choices": joinChoices(host.IDs()),
-			"default": "none",
+			"choices":  joinChoices(host.IDs()),
+			"default":  "none",
+			"detected": "",
 		}, "none")
 		if err != nil {
 			return nil, err
@@ -189,11 +207,37 @@ func resolveHost(request Request, resolved *state.State, pending map[string]bool
 			delete(pending, PendingHost)
 			return strategy, nil
 		}
+		pending[PendingHost] = true
+		resolved.Host = state.Host{Evidence: []string{}}
+		return nil, nil
 	}
 
 	pending[PendingHost] = true
 	resolved.Host = state.Host{Evidence: []string{}}
 	return nil, nil
+}
+
+func chooseHost(resolution host.Resolution, resolved *state.State, pending map[string]bool) (host.Strategy, error) {
+	strategy, err := host.Lookup(resolution.Host)
+	if err != nil {
+		return nil, err
+	}
+	resolved.Host = state.Host{
+		ID:       resolution.Host,
+		Source:   hostSource(resolution.Reason),
+		Evidence: hostEvidence(resolution.Evidence),
+	}
+	delete(pending, PendingHost)
+	return strategy, nil
+}
+
+func hostDetectionHint(resolution host.Resolution) string {
+	for _, evidence := range resolution.Evidence {
+		if evidence.Host == resolution.Host && len(evidence.Paths) > 0 {
+			return "; detected by " + strings.Join(evidence.Paths, ", ")
+		}
+	}
+	return ""
 }
 
 func resolveLanguage(request Request, resolved *state.State, pending map[string]bool, cliLanguage string) error {
