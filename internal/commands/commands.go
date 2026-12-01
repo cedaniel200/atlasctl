@@ -241,7 +241,7 @@ func runLocked(request Request, seedOwned, lockHeld bool) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	seed := seedOptions{ProjectContext: seedOwned}
+	seed := seedOptions{ProjectContext: true}
 	seed.Profile = seedOwned
 	seed.ProfileRequired = request.Answers.Profile != ""
 	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false, seed, lockHeld)
