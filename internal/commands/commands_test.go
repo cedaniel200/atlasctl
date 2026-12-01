@@ -355,12 +355,14 @@ func TestAdoptAlreadyAdopted(t *testing.T) {
 
 func TestConfigurePreservesOwnedAndOverrides(t *testing.T) {
 	project := t.TempDir()
+	snapshot := docsSnapshot(t)
 	createRequest := request(t, project, setup.Answers{
 		Host:        "opencode",
 		Docs:        "docs",
 		NoDecisions: true,
 		Bundles:     []string{"dev"},
 	})
+	createRequest.Snapshot = snapshot
 	createRequest.LangSet = true
 	createRequest.CLILanguage = "es"
 	if _, err := Create(createRequest); err != nil {
@@ -390,6 +392,7 @@ func TestConfigurePreservesOwnedAndOverrides(t *testing.T) {
 		Docs:    "documentation",
 		Bundles: []string{"dev"},
 	})
+	configureRequest.Snapshot = snapshot
 	configureRequest.LangSet = true
 	configureRequest.CLILanguage = "en"
 	if _, err := Configure(configureRequest); err != nil {
@@ -409,8 +412,11 @@ func TestConfigurePreservesOwnedAndOverrides(t *testing.T) {
 	if got := readProjectFile(t, project, "AGENTS.md"); got != "propio\n" {
 		t.Errorf("override = %q, want it untouched", got)
 	}
-	if got := readProjectFile(t, project, "docs/project-context.md"); got != "propio docs\n" {
-		t.Errorf("owned = %q, want it untouched", got)
+	if _, err := os.Stat(filepath.Join(project, "docs", "project-context.md")); !os.IsNotExist(err) {
+		t.Errorf("old owned path still exists: %v", err)
+	}
+	if got := readProjectFile(t, project, "documentation/project-context.md"); got != "propio docs\n" {
+		t.Errorf("owned = %q, want it moved with its content", got)
 	}
 
 	writtenManifest, err := state.LoadManifest(manifestPath)
@@ -420,8 +426,11 @@ func TestConfigurePreservesOwnedAndOverrides(t *testing.T) {
 	if writtenManifest.Files["AGENTS.md"].Layer != state.LayerOverrides {
 		t.Errorf("AGENTS.md layer = %q, want overrides", writtenManifest.Files["AGENTS.md"].Layer)
 	}
-	if writtenManifest.Files["docs/project-context.md"].Layer != state.LayerOwned {
-		t.Errorf("project-context layer = %q, want owned", writtenManifest.Files["docs/project-context.md"].Layer)
+	if writtenManifest.Files["documentation/project-context.md"].Layer != state.LayerOwned {
+		t.Errorf("project-context layer = %q, want owned", writtenManifest.Files["documentation/project-context.md"].Layer)
+	}
+	if _, ok := writtenManifest.Files["docs/project-context.md"]; ok {
+		t.Error("old project-context entry was not dropped")
 	}
 }
 

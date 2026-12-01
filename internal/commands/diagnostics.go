@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/cedaniel200/atlasctl/internal/bundle"
 	"github.com/cedaniel200/atlasctl/internal/classify"
@@ -84,6 +85,7 @@ type CheckReport struct {
 	Stacks            []StackStatus
 	Overrides         []OverrideStatus
 	OverrideError     string
+	ContextMissing    string
 	Files             []FileStatus
 	Lock              projectlock.Status
 	Dispatcher        *FileStatus
@@ -201,6 +203,10 @@ func Check(request CheckRequest) (CheckReport, error) {
 		return CheckReport{}, err
 	}
 	report.Layout = layout
+	report.ContextMissing = missingProjectContext(request.Project, layout.Docs)
+	if report.ContextMissing != "" {
+		report.Recommendations++
+	}
 	return report, nil
 }
 
@@ -267,6 +273,22 @@ func overrideStatuses(request CheckRequest, existing *state.State, manifest *sta
 	}
 	sort.Slice(overrides, func(i, j int) bool { return overrides[i].Path < overrides[j].Path })
 	return overrides, ""
+}
+
+func missingProjectContext(project, docsRoot string) string {
+	docsRoot = strings.TrimSuffix(strings.TrimSpace(docsRoot), "/")
+	if docsRoot == "" {
+		return ""
+	}
+	agents, err := os.ReadFile(filepath.Join(project, "AGENTS.md"))
+	if err != nil || !strings.Contains(string(agents), "project-context.md") {
+		return ""
+	}
+	target := docsRoot + "/project-context.md"
+	if _, err := os.Stat(filepath.Join(project, filepath.FromSlash(target))); errors.Is(err, fs.ErrNotExist) {
+		return target
+	}
+	return ""
 }
 
 func needsMigration(existing *state.State, manifest *state.Manifest) bool {
@@ -380,6 +402,7 @@ type DoctorReport struct {
 	VersionError           string
 	BundleVersion          string
 	MigrationRequired      bool
+	ContextMissing         string
 	Lock                   projectlock.Status
 	NextAction             string
 }
@@ -495,6 +518,7 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 	} else {
 		report.Layout = layout
 	}
+	report.ContextMissing = missingProjectContext(request.Project, report.Layout.Docs)
 	report.NextAction = nextAction(report)
 	return report, nil
 }
@@ -522,6 +546,8 @@ func nextAction(report DoctorReport) string {
 		return "review"
 	case hasStaleOverride(report.Overrides):
 		return "review"
+	case report.ContextMissing != "":
+		return "apply"
 	case len(report.Drift) > 0:
 		return "apply"
 	case !report.Setup.Complete:

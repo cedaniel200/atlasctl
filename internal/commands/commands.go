@@ -275,6 +275,13 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		}
 		defer func() { _ = lock.Release() }()
 	}
+	movedContext := false
+	if existing != nil {
+		movedContext, err = moveOwnedContext(project, existing.Layout.Docs, st.Layout.Docs)
+		if err != nil {
+			return Result{}, err
+		}
+	}
 	stacksForSeed := st.Stacks
 	if len(stacksForSeed) == 0 && st.Profile != "" {
 		stacksForSeed = state.Stacks{{ID: st.Profile, Profile: st.Profile, Paths: []string{"."}}}
@@ -302,7 +309,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		return Result{}, err
 	}
 	settleStackPending(project, &st)
-	owned, projectContext := ownedContent(project, selection.Snapshot, st.Layout.Docs, seed.ProjectContext)
+	owned, projectContext := ownedContent(project, selection.Snapshot, st.Layout.Docs, seed.ProjectContext || movedContext)
 	owned = append(owned, seededProfiles...)
 	configNotes, err := integrateHostConfig(project, selection.Snapshot, strategy, selection.IDs, &owned)
 	if err != nil {
@@ -510,6 +517,44 @@ func preview(planned *plan.Plan) *apply.Report {
 	}
 	report.Dropped = append(report.Dropped, planned.Dropped...)
 	return report
+}
+
+func moveOwnedContext(project, oldDocs, newDocs string) (bool, error) {
+	oldRoot := strings.TrimSuffix(strings.TrimSpace(oldDocs), "/")
+	newRoot := strings.TrimSuffix(strings.TrimSpace(newDocs), "/")
+	if oldRoot == "" || newRoot == "" || oldRoot == newRoot {
+		return false, nil
+	}
+	oldPath := oldRoot + "/project-context.md"
+	newPath := newRoot + "/project-context.md"
+	oldAbsolute, err := fsutil.SafeJoin(project, oldPath)
+	if err != nil {
+		return false, err
+	}
+	data, err := os.ReadFile(oldAbsolute)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	newAbsolute, err := fsutil.SafeJoin(project, newPath)
+	if err != nil {
+		return false, err
+	}
+	if existing, readErr := os.ReadFile(newAbsolute); readErr == nil {
+		if string(existing) != string(data) {
+			return false, fmt.Errorf("commands: both %s and %s exist with different content; merge them before changing docs", oldPath, newPath)
+		}
+	} else if !errors.Is(readErr, os.ErrNotExist) {
+		return false, readErr
+	} else if err := fsutil.WriteProjectFile(project, newPath, data); err != nil {
+		return false, err
+	}
+	if err := fsutil.RemoveProjectFile(project, oldPath); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func restoreManifest(project string, existing *state.Manifest) error {

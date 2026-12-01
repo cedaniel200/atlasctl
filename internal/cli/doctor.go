@@ -120,6 +120,9 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 	} else {
 		fmt.Fprintln(env.Stdout, layoutLine(catalog, report.Layout.Docs, report.Layout.Decisions))
 	}
+	if report.ContextMissing != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorContextMissing, map[string]string{"path": report.ContextMissing}))
+	}
 	if report.Setup.Complete {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorSetupComplete, nil))
 	} else {

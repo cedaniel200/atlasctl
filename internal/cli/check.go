@@ -77,6 +77,9 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 	fmt.Fprintln(env.Stdout, hooksLine(catalog, report.Hooks))
 	fmt.Fprintln(env.Stdout, specLine(catalog, report.Spec))
 	fmt.Fprintln(env.Stdout, layoutLine(catalog, report.Layout.Docs, report.Layout.Decisions))
+	if report.ContextMissing != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckContextMissing, map[string]string{"path": report.ContextMissing}))
+	}
 
 	if report.Recommendations == 0 {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckSummaryOK, nil))
