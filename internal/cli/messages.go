@@ -111,6 +111,7 @@ const (
 	MsgDoctorProfile                = "doctor.profile"
 	MsgDoctorProfileNone            = "doctor.profile_none"
 	MsgDoctorStacks                 = "doctor.stacks"
+	MsgDoctorDrift                  = "doctor.drift"
 	MsgDoctorNextNone               = "doctor.next.none"
 	MsgDoctorNextConfigure          = "doctor.next.configure"
 	MsgDoctorNextApply              = "doctor.next.apply"

@@ -161,5 +161,6 @@
   "override.done": "Override recorded: {path} (recorded base {sha}).",
   "override.failed": "Could not record the override: {error}",
   "override.not_configured": "The project is not configured; run create or adopt first.",
-  "cli.invalid_language": "Unsupported language: {value}. Use es or en."
+  "cli.invalid_language": "Unsupported language: {value}. Use es or en.",
+  "doctor.drift": "Drift: {count} file(s) differ from the manifest: {paths}. Run apply."
 }
