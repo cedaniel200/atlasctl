@@ -311,7 +311,11 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 
 	var artifacts []plan.Generated
 	if strategy != nil {
-		artifacts, err = strategy.Artifacts(host.Input{Snapshot: selection.Snapshot, Bundles: selection.IDs, OptionalAgents: st.OptionalAgents, Stacks: hostStackSpecs(project, selection.Snapshot, st)})
+		stackSpecs, err := hostStackSpecs(project, selection.Snapshot, st)
+		if err != nil {
+			return Result{}, err
+		}
+		artifacts, err = strategy.Artifacts(host.Input{Snapshot: selection.Snapshot, Bundles: selection.IDs, OptionalAgents: st.OptionalAgents, Stacks: stackSpecs})
 		if err != nil {
 			return Result{}, err
 		}
@@ -446,19 +450,23 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	}, nil
 }
 
-func hostStackSpecs(project string, snapshot *content.Snapshot, st state.State) []host.Stack {
+func hostStackSpecs(project string, snapshot *content.Snapshot, st state.State) ([]host.Stack, error) {
 	specs := make([]host.Stack, 0, len(st.Stacks))
 	for _, stack := range st.Stacks {
 		spec := host.Stack{
 			ID: stack.ID, Profile: stack.Profile,
 			Paths: append([]string(nil), stack.Paths...),
 		}
-		if loaded, ok, err := loadProfile(project, snapshot, stack.Profile); err == nil && ok {
+		loaded, ok, err := loadProfile(project, snapshot, stack.Profile)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			spec.Commands = loaded.Commands
 		}
 		specs = append(specs, spec)
 	}
-	return specs
+	return specs, nil
 }
 
 func manifestsMatch(existing, desired *state.Manifest, engineVersion string) bool {
