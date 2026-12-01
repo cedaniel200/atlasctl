@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"time"
 
@@ -84,17 +85,18 @@ type ApplyRequest struct {
 
 // Result is the outcome of the command.
 type Result struct {
-	State          state.State
-	Pending        []string
-	Complete       bool
-	AlreadyAdopted bool
-	DryRun         bool
-	Report         *apply.Report
-	Hooks          hooks.Report
-	ProjectContext string
-	SeededProfile  string
-	ProfileSeeds   []ProfileSeed
-	ConfigNotes    []ConfigNote
+	State           state.State
+	Pending         []string
+	Complete        bool
+	AlreadyAdopted  bool
+	DryRun          bool
+	Report          *apply.Report
+	Hooks           hooks.Report
+	ProjectContext  string
+	StrandedContext string
+	SeededProfile   string
+	ProfileSeeds    []ProfileSeed
+	ConfigNotes     []ConfigNote
 }
 
 // Create resolves the initial configuration and materializes the minimum.
@@ -392,6 +394,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	strandedContext := strandedProjectContext(planned.Manifest, st.Layout.Docs)
 	skipManifestWrite := existingManifest != nil && manifestsMatch(existingManifest, planned.Manifest, EngineVersion)
 	if dryRun {
 		if err := apply.Validate(apply.Request{
@@ -403,15 +406,16 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 			return Result{}, err
 		}
 		return Result{
-			State:          st,
-			Pending:        st.Setup.Pending,
-			Complete:       st.Setup.Complete,
-			DryRun:         true,
-			Report:         preview(planned),
-			ProjectContext: projectContext,
-			SeededProfile:  profileStatus,
-			ProfileSeeds:   profileSeeds,
-			ConfigNotes:    configNotes,
+			State:           st,
+			Pending:         st.Setup.Pending,
+			Complete:        st.Setup.Complete,
+			DryRun:          true,
+			Report:          preview(planned),
+			ProjectContext:  projectContext,
+			StrandedContext: strandedContext,
+			SeededProfile:   profileStatus,
+			ProfileSeeds:    profileSeeds,
+			ConfigNotes:     configNotes,
 		}, nil
 	}
 
@@ -464,15 +468,16 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	}
 
 	return Result{
-		State:          st,
-		Pending:        st.Setup.Pending,
-		Complete:       st.Setup.Complete,
-		Report:         report,
-		Hooks:          hookReport,
-		ProjectContext: projectContext,
-		SeededProfile:  profileStatus,
-		ProfileSeeds:   profileSeeds,
-		ConfigNotes:    configNotes,
+		State:           st,
+		Pending:         st.Setup.Pending,
+		Complete:        st.Setup.Complete,
+		Report:          report,
+		Hooks:           hookReport,
+		ProjectContext:  projectContext,
+		StrandedContext: strandedContext,
+		SeededProfile:   profileStatus,
+		ProfileSeeds:    profileSeeds,
+		ConfigNotes:     configNotes,
 	}, nil
 }
 
@@ -608,6 +613,34 @@ func moveOwnedContext(project, oldDocs, newDocs string) (projectContextMove, err
 	}
 	move.moved = true
 	return move, nil
+}
+
+func strandedProjectContext(manifest *state.Manifest, docsRoot string) string {
+	if manifest == nil {
+		return ""
+	}
+	docsRoot = strings.TrimSuffix(strings.TrimSpace(docsRoot), "/")
+	expected := ""
+	if docsRoot != "" {
+		expected = docsRoot + "/project-context.md"
+	}
+	var paths []string
+	for path, entry := range manifest.Files {
+		if entry.Layer != state.LayerOwned {
+			continue
+		}
+		if path != "project-context.md" && !strings.HasSuffix(path, "/project-context.md") {
+			continue
+		}
+		if path != expected {
+			paths = append(paths, path)
+		}
+	}
+	sort.Strings(paths)
+	if len(paths) == 0 {
+		return ""
+	}
+	return paths[0]
 }
 
 func rollbackContextMove(project string, move projectContextMove) error {

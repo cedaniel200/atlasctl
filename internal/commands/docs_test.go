@@ -236,6 +236,38 @@ func TestDryRunDoesNotMoveProjectContext(t *testing.T) {
 	}
 }
 
+func TestConfigureNoDocsReportsStrandedContext(t *testing.T) {
+	project := t.TempDir()
+	snapshot := docsSnapshot(t)
+	createRequest := request(t, project, setup.Answers{
+		Host: "opencode", Name: "doc-app", Description: "Doc app", Domain: "Testing",
+		BasePackage: "N/A", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+	})
+	createRequest.Snapshot = snapshot
+	if _, err := Create(createRequest); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	configureRequest := request(t, project, setup.Answers{NoDocs: true})
+	configureRequest.Snapshot = snapshot
+	result, err := Configure(configureRequest)
+	if err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+	if result.StrandedContext != "docs/project-context.md" {
+		t.Errorf("stranded = %q, want the old project context", result.StrandedContext)
+	}
+	if _, err := os.Stat(filepath.Join(project, "docs", "project-context.md")); err != nil {
+		t.Errorf("project context was removed: %v", err)
+	}
+	report, err := Check(CheckRequest{Project: project, Snapshot: snapshot})
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if report.StrandedContext != "docs/project-context.md" || report.Recommendations == 0 {
+		t.Errorf("check = %+v, want the stranded context finding", report)
+	}
+}
+
 func TestCheckAndDoctorReportMissingProjectContext(t *testing.T) {
 	project := t.TempDir()
 	snapshot := docsSnapshot(t)

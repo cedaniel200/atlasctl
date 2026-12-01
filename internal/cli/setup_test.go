@@ -414,6 +414,36 @@ func TestProjectContextMessagesUseDeclaredDocsPath(t *testing.T) {
 	})
 }
 
+func TestConfigureNoDocsReportsStrandedContextViaCLI(t *testing.T) {
+	project := t.TempDir()
+	snapshot := testCLISnapshot(t)
+	writeCLIFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\nSee `docs/project-context.md`.\n")
+	writeCLIFile(t, snapshot, "dev/docs/project-context.md", "# {{PROJECT_NAME}}\n")
+	if _, errOut, code := runProject(t, project,
+		"create", "--host", "opencode", "--snapshot", snapshot,
+		"--name", "demo", "--description", "Demo", "--domain", "Testing",
+		"--package", "N/A", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+		"--content-lang", "en",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	out, errOut, code := runProject(t, project, "--lang", "en", "configure", "--snapshot", snapshot, "--no-docs")
+	if code != ExitOK {
+		t.Fatalf("configure exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	catalog := i18n.New(i18n.English)
+	if want := catalog.T(MsgSetupContextStranded, map[string]string{"path": "docs/project-context.md"}); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+	out, _, code = runProject(t, project, "--lang", "en", "check")
+	if code != ExitFindings {
+		t.Fatalf("check exit code = %d, want %d", code, ExitFindings)
+	}
+	if want := catalog.T(MsgCheckContextStranded, map[string]string{"path": "docs/project-context.md"}); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+}
+
 func TestCreateSeedsDetectedProfileViaCLI(t *testing.T) {
 	project := t.TempDir()
 	writeCLIFile(t, project, "go.mod", "module example\n")
