@@ -47,10 +47,11 @@ var contentRoutes = []string{
 	"docs/project-context.md",
 }
 
-// seedOptions declares which adopter-owned files the command may seed: the
-// project context and the detected stack profile. Apply and configure never
-// seed; create and adopt may. ProfileRequired makes an explicit --profile fail
-// clearly when neither the project nor the snapshot provides the file.
+// seedOptions declares which adopter-owned files the command may seed. All
+// commands seed the project context when the layout declares docs and the file
+// is absent. Only create and adopt seed the detected stack profile;
+// ProfileRequired makes an explicit --profile fail clearly when neither the
+// project nor the snapshot provides the file.
 type seedOptions struct {
 	ProjectContext  bool
 	Profile         bool
