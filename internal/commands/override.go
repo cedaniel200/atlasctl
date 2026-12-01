@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 
 	"github.com/cedaniel200/atlasctl/internal/fsutil"
-	"github.com/cedaniel200/atlasctl/internal/projectlock"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
@@ -33,11 +32,11 @@ func Override(request OverrideRequest) (OverrideResult, error) {
 	if request.Project == "" {
 		return OverrideResult{}, errors.New("commands: project root is required")
 	}
-	lock, err := projectlock.Acquire(request.Project)
+	lock, err := acquireProjectLock(request.Project)
 	if err != nil {
 		return OverrideResult{}, err
 	}
-	defer func() { _ = lock.Release() }()
+	defer releaseProjectLock(lock)
 	existing, manifest, err := loadExisting(request.Project)
 	if err != nil {
 		return OverrideResult{}, err

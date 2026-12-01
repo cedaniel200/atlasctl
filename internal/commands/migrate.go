@@ -59,6 +59,11 @@ func Migrate(request MigrateRequest) (MigrateResult, error) {
 	if request.Project == "" {
 		return MigrateResult{}, errors.New("commands: project root is required")
 	}
+	lock, err := acquireProjectLock(request.Project)
+	if err != nil {
+		return MigrateResult{}, migrationError(err)
+	}
+	defer releaseProjectLock(lock)
 	statePath := filepath.Join(request.Project, ".atlas", "state.json")
 	manifestPath := filepath.Join(request.Project, ".atlas", "manifest.json")
 	for _, relative := range []string{".atlas/state.json", ".atlas/manifest.json"} {
