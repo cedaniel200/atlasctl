@@ -6,7 +6,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 
+	"github.com/cedaniel200/atlasctl/internal/bundle"
 	"github.com/cedaniel200/atlasctl/internal/classify"
 	"github.com/cedaniel200/atlasctl/internal/fsutil"
 	"github.com/cedaniel200/atlasctl/internal/hooks"
@@ -23,7 +25,8 @@ const SetupProfile = "profile"
 
 // CheckRequest is the input of a read-only project inspection.
 type CheckRequest struct {
-	Project string
+	Project  string
+	Snapshot string
 }
 
 // SetupStatus is one setup identifier, its resolved value and whether it is
@@ -40,6 +43,15 @@ type StackStatus struct {
 	Profile      string
 	Paths        []string
 	ProfileFound bool
+}
+
+// OverrideStatus reports whether an override was written on an older base.
+type OverrideStatus struct {
+	Path           string
+	BaseSHA        string
+	CurrentBaseSHA string
+	Stale          bool
+	Detail         string
 }
 
 // FileStatus is a file that needs attention: a base or generated file that is
@@ -69,6 +81,8 @@ type CheckReport struct {
 	Manifest         *state.Manifest
 	Setup            []SetupStatus
 	Stacks           []StackStatus
+	Overrides        []OverrideStatus
+	OverrideError    string
 	Files            []FileStatus
 	Lock             projectlock.Status
 	Dispatcher       *FileStatus
@@ -97,6 +111,7 @@ func Check(request CheckRequest) (CheckReport, error) {
 	report := CheckReport{State: existing, Manifest: manifest}
 	report.Setup = setupStatuses(request.Project, existing)
 	report.Stacks = stackStatuses(request.Project, existing)
+	report.Overrides, report.OverrideError = overrideStatuses(request, existing, manifest)
 	report.Lock, err = projectlock.Inspect(request.Project)
 	if err != nil {
 		return CheckReport{}, err
@@ -108,6 +123,11 @@ func Check(request CheckRequest) (CheckReport, error) {
 	}
 	for _, stack := range report.Stacks {
 		if !stack.ProfileFound {
+			report.Recommendations++
+		}
+	}
+	for _, override := range report.Overrides {
+		if override.Stale {
 			report.Recommendations++
 		}
 	}
@@ -170,6 +190,60 @@ func Check(request CheckRequest) (CheckReport, error) {
 	}
 	report.Layout = layout
 	return report, nil
+}
+
+func overrideStatuses(request CheckRequest, existing *state.State, manifest *state.Manifest) ([]OverrideStatus, string) {
+	if manifest == nil {
+		return nil, ""
+	}
+	hasOverrides := false
+	for _, entry := range manifest.Files {
+		if entry.Layer == state.LayerOverrides {
+			hasOverrides = true
+			break
+		}
+	}
+	if !hasOverrides {
+		return nil, ""
+	}
+	bundles := existing.Bundles
+	if len(bundles) == 0 {
+		bundles = []string{setup.DefaultBundle}
+	}
+	snapshot, err := bundle.Load(request.Snapshot)
+	if err != nil {
+		return nil, err.Error()
+	}
+	selection, err := bundle.Select(snapshot, bundle.Request{Bundles: bundles})
+	if err != nil {
+		return nil, err.Error()
+	}
+	var overrides []OverrideStatus
+	for path, entry := range manifest.Files {
+		if entry.Layer != state.LayerOverrides {
+			continue
+		}
+		status := OverrideStatus{Path: path, BaseSHA: entry.SHA256}
+		file, ok := selection.Snapshot.Read(entry.Bundle, path)
+		if !ok {
+			for _, current := range selection.Snapshot.Bundles() {
+				if candidate, exists := selection.Snapshot.Read(current.ID, path); exists {
+					file, ok = candidate, true
+					break
+				}
+			}
+		}
+		if !ok {
+			status.Detail = "base is no longer published"
+			overrides = append(overrides, status)
+			continue
+		}
+		status.CurrentBaseSHA = file.SHA256
+		status.Stale = file.SHA256 != entry.SHA256
+		overrides = append(overrides, status)
+	}
+	sort.Slice(overrides, func(i, j int) bool { return overrides[i].Path < overrides[j].Path })
+	return overrides, ""
 }
 
 func stackStatuses(project string, existing *state.State) []StackStatus {

@@ -334,7 +334,7 @@ func TestProjectRootFootprint(t *testing.T) {
 		got = append(got, entry.Name())
 	}
 	sort.Strings(got)
-	want := []string{".agents", ".atlas", ".opencode", "AGENTS.md", "docs", "openspec"}
+	want := []string{".agents", ".atlas", ".opencode", "AGENTS.md", "docs", "opencode.json", "openspec"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("minimal footprint broken: root = %v, want %v (unexpected %v, missing %v)",
 			got, want, difference(got, want), difference(want, got))

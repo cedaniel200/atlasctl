@@ -148,5 +148,17 @@
   "check.lock_active": "activo",
   "check.lock_stale": "obsoleto",
   "apply.divergent_paths": "Archivos divergentes: {paths}.",
-  "apply.divergent_action": "Revísalos; si un cambio es intencional, conviértelo en override. El contenido generado es del motor y se regeneró."
+  "apply.divergent_action": "Revísalos; si un cambio es intencional, conviértelo en override. El contenido generado es del motor y se regeneró.",
+  "setup.config_created": "Configuración del host creada: {path}.",
+  "setup.config_preserved": "Configuración del host conservada: {path}.",
+  "setup.config_missing": "Configuración del host {path}: faltan claves: {keys}.",
+  "setup.config_missing_template": "Configuración del host {path}: no hay plantilla en el bundle; configúrala a mano.",
+  "setup.config_unreadable": "Configuración del host {path}: {error}.",
+  "check.override_stale": "override {path}: base registrada {recorded}, base actual {current}; revisa el override.",
+  "check.override_unknown": "override {path}: {detail}.",
+  "check.override_error": "Comprobación de overrides: {error}.",
+  "override.usage": "uso: atlasctl override <ruta>",
+  "override.done": "Override registrado: {path} (base registrada {sha}).",
+  "override.failed": "No se pudo registrar el override: {error}",
+  "override.not_configured": "El proyecto no está configurado; ejecuta create o adopt primero."
 }

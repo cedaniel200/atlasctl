@@ -148,5 +148,17 @@
   "check.lock_active": "active",
   "check.lock_stale": "stale",
   "apply.divergent_paths": "Divergent files: {paths}.",
-  "apply.divergent_action": "Review them; if an edit is intentional, convert it to an override. Generated content is engine-owned and was regenerated."
+  "apply.divergent_action": "Review them; if an edit is intentional, convert it to an override. Generated content is engine-owned and was regenerated.",
+  "setup.config_created": "Host config created: {path}.",
+  "setup.config_preserved": "Host config preserved: {path}.",
+  "setup.config_missing": "Host config {path}: missing keys: {keys}.",
+  "setup.config_missing_template": "Host config {path}: no template in the bundle; configure it manually.",
+  "setup.config_unreadable": "Host config {path}: {error}.",
+  "check.override_stale": "override {path}: recorded base {recorded}, current base {current}; review the override.",
+  "check.override_unknown": "override {path}: {detail}.",
+  "check.override_error": "Override check: {error}.",
+  "override.usage": "usage: atlasctl override <path>",
+  "override.done": "Override recorded: {path} (recorded base {sha}).",
+  "override.failed": "Could not record the override: {error}",
+  "override.not_configured": "The project is not configured; run create or adopt first."
 }
