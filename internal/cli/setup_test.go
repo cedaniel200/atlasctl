@@ -439,6 +439,22 @@ func TestCreateProfileFlagWithMultipleStacksViaCLI(t *testing.T) {
 	}
 }
 
+func TestCreateWithoutHostNonInteractiveFails(t *testing.T) {
+	project := t.TempDir()
+	_, errOut, code := runProject(t, project, "create")
+	if code != ExitError {
+		t.Fatalf("exit code = %d, want %d", code, ExitError)
+	}
+	for _, marker := range []string{"--host", "opencode", "claude", "cursor", "codex"} {
+		if !strings.Contains(errOut, marker) {
+			t.Errorf("stderr = %q, want %q", errOut, marker)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(project, "AGENTS.md")); !os.IsNotExist(err) {
+		t.Errorf("AGENTS.md was written without a host: %v", err)
+	}
+}
+
 func TestCreateWithProjectEvidenceNonInteractiveFails(t *testing.T) {
 	project := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(project, ".claude"), 0o755); err != nil {

@@ -212,9 +212,7 @@ func resolveHost(request Request, resolved *state.State, pending map[string]bool
 		return nil, nil
 	}
 
-	pending[PendingHost] = true
-	resolved.Host = state.Host{Evidence: []string{}}
-	return nil, nil
+	return nil, fmt.Errorf("setup: no host selected; pass --host <%s>", strings.Join(host.IDs(), "|"))
 }
 
 func chooseHost(resolution host.Resolution, resolved *state.State, pending map[string]bool) (host.Strategy, error) {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cedaniel200/atlasctl/internal/host"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
@@ -47,6 +48,22 @@ func (p *scriptedPrompter) Ask(question, defaultValue string) (string, error) {
 	answer := p.answers[0]
 	p.answers = p.answers[1:]
 	return answer, nil
+}
+
+func TestResolveFailsWithoutHostNonInteractive(t *testing.T) {
+	project := t.TempDir()
+	_, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	if err == nil {
+		t.Fatal("Resolve() error = nil, want a missing-host error")
+	}
+	for _, id := range host.IDs() {
+		if !strings.Contains(err.Error(), id) {
+			t.Errorf("error = %q, want supported host %q", err, id)
+		}
+	}
+	if !strings.Contains(err.Error(), "--host") {
+		t.Errorf("error = %q, want the --host action", err)
+	}
 }
 
 func TestResolveDetectsHostAndDocs(t *testing.T) {
