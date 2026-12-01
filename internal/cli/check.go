@@ -44,6 +44,20 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 	if report.Lock.Exists {
 		fmt.Fprintln(env.Stdout, lockLine(catalog, report.Lock))
 	}
+	if report.OverrideError != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckOverrideError, map[string]string{"error": report.OverrideError}))
+	}
+	for _, override := range report.Overrides {
+		if override.Stale {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgCheckOverrideStale, map[string]string{
+				"path": override.Path, "recorded": override.BaseSHA, "current": override.CurrentBaseSHA,
+			}))
+		} else if override.Detail != "" {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgCheckOverrideUnknown, map[string]string{
+				"path": override.Path, "detail": override.Detail,
+			}))
+		}
+	}
 	if report.Manifest == nil {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckManifestMissing, nil))
 	} else {
