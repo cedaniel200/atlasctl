@@ -13,7 +13,7 @@ func overrideSnapshot(t *testing.T, agents string) string {
 	t.Helper()
 	root := t.TempDir()
 	writeProjectFile(t, root, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
-	writeProjectFile(t, root, "dev/AGENTS.md", agents)
+	writeProjectFile(t, root, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\nLanguage: {{LANGUAGE_USER}}\n\n"+agents)
 	writeProjectFile(t, root, "dev/docs/project-context.md", "# Context\n")
 	return root
 }

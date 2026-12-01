@@ -218,6 +218,17 @@ func overrideStatuses(request CheckRequest, existing *state.State, manifest *sta
 	if err != nil {
 		return nil, err.Error()
 	}
+	// apply resolves placeholders and relocates documentation before hashing the
+	// base it writes. The stale check must compare against the same resolved base
+	// or every override recorded by apply looks stale.
+	selection.Snapshot, err = resolvePlaceholders(request.Project, selection.Snapshot, *existing)
+	if err != nil {
+		return nil, err.Error()
+	}
+	selection.Snapshot, err = relocateDocs(selection.Snapshot, existing.Layout.Docs)
+	if err != nil {
+		return nil, err.Error()
+	}
 	var overrides []OverrideStatus
 	for path, entry := range manifest.Files {
 		if entry.Layer != state.LayerOverrides {
