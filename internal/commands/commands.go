@@ -222,7 +222,7 @@ func runLocked(request Request, seedOwned, lockHeld bool) (Result, error) {
 }
 
 func deploy(project, snapshotPath string, existing *state.State, manifest *state.Manifest, st state.State, strategy host.Strategy, bundles []string, preset string, prune, dryRun bool, seed seedOptions, lockHeld bool) (result Result, err error) {
-	if err := ensureWritableVersion(existing); err != nil {
+	if err := ensureWritableVersion(existing, manifest); err != nil {
 		return Result{}, err
 	}
 	if st.Architecture.Stance == "" {
