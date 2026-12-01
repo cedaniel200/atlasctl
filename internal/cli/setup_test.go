@@ -606,3 +606,25 @@ func containsPending(pending []string, id string) bool {
 	}
 	return false
 }
+
+func TestCreateTreatsBlankIdentityAsPendingViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	_, errOut, code := runProject(t, project,
+		"create", "--host", "opencode", "--name", "demo",
+		"--description", "   ", "--domain", "   ", "--package", "   ",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev", "--content-lang", "en",
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	written := cliState(t, project)
+	if written.Description != "" || written.Domain != "" || written.BasePackage != "" {
+		t.Errorf("identity = %q/%q/%q, want pending values", written.Description, written.Domain, written.BasePackage)
+	}
+	for _, id := range []string{"description", "domain", "package"} {
+		if !containsPending(written.Setup.Pending, id) {
+			t.Errorf("pending = %v, want %s", written.Setup.Pending, id)
+		}
+	}
+}

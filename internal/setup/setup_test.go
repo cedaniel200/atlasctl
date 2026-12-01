@@ -144,6 +144,55 @@ func TestResolveFlagsAnswerAllQuestions(t *testing.T) {
 	}
 }
 
+func TestResolveTrimsIdentityAndTreatsBlankAsPending(t *testing.T) {
+	project := t.TempDir()
+	result, err := Resolve(Request{
+		Project: project,
+		Answers: Answers{
+			Host: "opencode", Name: "   ", Description: "   ", Domain: "   ",
+			BasePackage: "   ", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+		},
+		Getenv:      emptyEnv,
+		CLILanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if result.State.Name != filepath.Base(project) {
+		t.Errorf("name = %q, want the directory default", result.State.Name)
+	}
+	if result.State.Description != "" || result.State.Domain != "" || result.State.BasePackage != "" {
+		t.Errorf("identity = %q/%q/%q, want pending values", result.State.Description, result.State.Domain, result.State.BasePackage)
+	}
+	for _, id := range []string{PendingDescription, PendingDomain, PendingPackage} {
+		if !contains(result.Pending, id) {
+			t.Errorf("pending = %v, want %s", result.Pending, id)
+		}
+	}
+}
+
+func TestResolveTrimsSurroundingWhitespace(t *testing.T) {
+	project := t.TempDir()
+	result, err := Resolve(Request{
+		Project: project,
+		Answers: Answers{
+			Host: "opencode", Name: "  demo  ", Description: "  Demo project  ",
+			Domain: "  Testing  ", BasePackage: "  N/A  ", Docs: "docs",
+			NoDecisions: true, Bundles: []string{"dev"},
+		},
+		Getenv:      emptyEnv,
+		CLILanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if result.State.Name != "demo" || result.State.Description != "Demo project" ||
+		result.State.Domain != "Testing" || result.State.BasePackage != "N/A" {
+		t.Errorf("identity = %q/%q/%q/%q, want trimmed values",
+			result.State.Name, result.State.Description, result.State.Domain, result.State.BasePackage)
+	}
+}
+
 func TestResolveAsksOnlyAmbiguousQuestions(t *testing.T) {
 	project := t.TempDir()
 	makeDir(t, project, ".opencode")
