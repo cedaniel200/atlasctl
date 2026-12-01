@@ -16,14 +16,15 @@ import (
 // completes, even if it recommends an action; an unreadable state or manifest
 // is the only execution error.
 func runDoctor(options options, env Env, catalog i18n.Catalog) int {
-	explain, usageErr := parseDoctorArgs(options.args)
+	explain, snapshot, usageErr := parseDoctorArgs(options.args)
 	if usageErr != nil {
 		return reportUsageError(catalog, env.Stderr, usageErr)
 	}
 
 	report, err := commands.Doctor(commands.DoctorRequest{
-		Project: env.Project,
-		Getenv:  env.Getenv,
+		Project:  env.Project,
+		Snapshot: snapshot,
+		Getenv:   env.Getenv,
 	})
 	if err != nil {
 		if errors.Is(err, commands.ErrNotConfigured) {
@@ -43,6 +44,12 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 		"engine": valueOrNone(catalog, report.State.EngineVersion),
 	}))
 	manifestLine(catalog, env, report)
+	fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorBundleVersion, map[string]string{
+		"version": valueOrNone(catalog, report.BundleVersion),
+	}))
+	if report.VersionError != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorVersionError, map[string]string{"error": report.VersionError}))
+	}
 
 	if report.Host.ID == "" {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorHostNone, nil))
@@ -117,6 +124,20 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorProfileNone, nil))
 	} else {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorProfile, map[string]string{"profile": report.Profile}))
+	}
+	if report.OverrideError != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckOverrideError, map[string]string{"error": report.OverrideError}))
+	}
+	for _, override := range report.Overrides {
+		if override.Stale {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgCheckOverrideStale, map[string]string{
+				"path": override.Path, "recorded": override.BaseSHA, "current": override.CurrentBaseSHA,
+			}))
+		} else if override.Detail != "" {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgCheckOverrideUnknown, map[string]string{
+				"path": override.Path, "detail": override.Detail,
+			}))
+		}
 	}
 	if len(report.Drift) > 0 {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorDrift, map[string]string{
@@ -195,16 +216,25 @@ func yesNo(catalog i18n.Catalog, value bool) string {
 	return catalog.T(MsgCheckNo, nil)
 }
 
-func parseDoctorArgs(args []string) (bool, *usageError) {
+func parseDoctorArgs(args []string) (bool, string, *usageError) {
 	explain := false
-	for _, arg := range args {
-		if arg == "--explain-host" {
+	var snapshot string
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		switch {
+		case arg == "--explain-host":
 			explain = true
-			continue
+		case matchesFlag(arg, "--snapshot"):
+			value, next, err := flagValue(args, index, "--snapshot")
+			if err != nil {
+				return false, "", err
+			}
+			snapshot, index = value, next
+		default:
+			return false, "", &usageError{id: MsgUnknownFlag, args: map[string]string{"flag": arg}}
 		}
-		return false, &usageError{id: MsgUnknownFlag, args: map[string]string{"flag": arg}}
 	}
-	return explain, nil
+	return explain, snapshot, nil
 }
 
 func sourceLabel(catalog i18n.Catalog, source string) string {

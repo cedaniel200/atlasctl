@@ -113,6 +113,8 @@ const (
 	MsgDoctorProfileNone            = "doctor.profile_none"
 	MsgDoctorStacks                 = "doctor.stacks"
 	MsgDoctorDrift                  = "doctor.drift"
+	MsgDoctorBundleVersion          = "doctor.bundle_version"
+	MsgDoctorVersionError           = "doctor.version_error"
 	MsgDoctorNextNone               = "doctor.next.none"
 	MsgDoctorNextConfigure          = "doctor.next.configure"
 	MsgDoctorNextApply              = "doctor.next.apply"

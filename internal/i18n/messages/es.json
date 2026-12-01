@@ -163,5 +163,7 @@
   "cli.invalid_language": "Idioma no soportado: {value}. Usa es o en.",
   "doctor.drift": "Deriva: {count} archivo(s) difieren del manifiesto: {paths}. Ejecuta apply.",
   "apply.divergent_action_base": "Contenido base divergente: si un cambio es intencional, ejecuta `atlasctl override <ruta>` para conservarlo; apply no lo tocará.",
-  "apply.divergent_action_generated": "Contenido generado divergente: el motor lo regeneró; la edición local se pierde y no se puede convertir en override."
+  "apply.divergent_action_generated": "Contenido generado divergente: el motor lo regeneró; la edición local se pierde y no se puede convertir en override.",
+  "doctor.bundle_version": "Versión del bundle: {version}.",
+  "doctor.version_error": "Comprobación de versión: {error}"
 }
