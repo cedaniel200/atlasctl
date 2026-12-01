@@ -61,11 +61,14 @@ func runSetup(options options, env Env, catalog i18n.Catalog) int {
 	case "configure":
 		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupConfigured, nil))
 	}
-	switch result.ProjectContext {
-	case "created":
-		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProjectContextCreated, map[string]string{"path": "docs/project-context.md"}))
-	case "preserved":
-		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProjectContextPreserved, map[string]string{"path": "docs/project-context.md"}))
+	if docs := strings.TrimSuffix(result.State.Layout.Docs, "/"); docs != "" && result.ProjectContext != "" {
+		path := docs + "/project-context.md"
+		switch result.ProjectContext {
+		case "created":
+			fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProjectContextCreated, map[string]string{"path": path}))
+		case "preserved":
+			fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProjectContextPreserved, map[string]string{"path": path}))
+		}
 	}
 	for _, seed := range result.ProfileSeeds {
 		switch seed.Status {

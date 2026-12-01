@@ -3,6 +3,7 @@ package commands
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -85,6 +86,38 @@ func TestCreatePreservesExistingProjectContext(t *testing.T) {
 	}
 	if entry.SHA256 != content.Checksum([]byte("mi contexto\n")) {
 		t.Errorf("entry hash = %q, want the preserved content hash", entry.SHA256)
+	}
+}
+
+func TestApplySeedsMissingProjectContext(t *testing.T) {
+	project := t.TempDir()
+	writeResolvedState(t, project, state.State{})
+	snapshot := ownedSnapshot(t)
+	req := request(t, project, setup.Answers{})
+	req.Snapshot = snapshot
+	if _, err := Create(req); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if err := os.Remove(filepath.Join(project, "docs", "project-context.md")); err != nil {
+		t.Fatalf("Remove(project-context) error = %v", err)
+	}
+
+	result, err := Apply(ApplyRequest{Project: project, Snapshot: snapshot})
+	if err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+	if result.ProjectContext != "created" {
+		t.Errorf("ProjectContext = %q, want created", result.ProjectContext)
+	}
+	if got := readProjectFile(t, project, "docs/project-context.md"); got != seededProjectContext {
+		t.Errorf("project context = %q, want it seeded from the bundle", got)
+	}
+	entry, ok := readManifestFile(t, project, "docs/project-context.md")
+	if !ok || entry.Layer != state.LayerOwned {
+		t.Errorf("entry = %+v, want owned", entry)
+	}
+	if !slices.Contains(result.Report.Updated, "docs/project-context.md") {
+		t.Errorf("updated = %v, want the seeded context", result.Report.Updated)
 	}
 }
 
