@@ -160,6 +160,9 @@ explore → propose → apply → QA → review → close
 
 ### Gates
 
+These gates bind **every agent**, whatever role it plays. A request is not an approval: before implementing
+anything, the change package must exist and the human must have approved it.
+
 The `analyst` orchestrates by default and stops at:
 
 1. Approval of each OpenSpec artifact.
