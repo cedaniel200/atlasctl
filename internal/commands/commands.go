@@ -39,11 +39,6 @@ var ErrNotConfigured = errors.New("commands: project is not configured; run crea
 var contentRoutes = []string{
 	"AGENTS.md",
 	".agents/skills",
-	"LICENSE",
-	"SECURITY.md",
-	"SECURITY.es.md",
-	"THIRD-PARTY-NOTICES.md",
-	"THIRD-PARTY-NOTICES.es.md",
 	"docs/harness",
 	"docs/project-context.md",
 }
