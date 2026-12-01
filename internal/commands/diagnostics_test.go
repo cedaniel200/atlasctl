@@ -439,6 +439,61 @@ func TestDoctorRecommendsApplyOnDrift(t *testing.T) {
 	})
 }
 
+func TestDoctorReportsNewerProjectAndBundleVersion(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	req := request(t, project, setup.Answers{
+		Host: "opencode", Name: "demo", Description: "Demo", Domain: "Testing", BasePackage: "N/A",
+		Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+	})
+	req.LangSet = true
+	req.CLILanguage = "en"
+	if _, err := Create(req); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	written := readState(t, project)
+	written.EngineVersion = "0.7.0"
+	if err := state.Save(filepath.Join(project, ".atlas", "state.json"), written); err != nil {
+		t.Fatalf("state.Save() error = %v", err)
+	}
+
+	report, err := Doctor(DoctorRequest{Project: project, Getenv: emptyEnv})
+	if err != nil {
+		t.Fatalf("Doctor() error = %v", err)
+	}
+	if report.VersionError == "" || !strings.Contains(report.VersionError, "0.7.0") || !strings.Contains(report.VersionError, EngineVersion) {
+		t.Errorf("version error = %q, want the project and binary versions", report.VersionError)
+	}
+	if report.NextAction != "review" {
+		t.Errorf("next action = %q, want review for a newer project", report.NextAction)
+	}
+	if report.BundleVersion != "0.6.0" {
+		t.Errorf("bundle version = %q, want 0.6.0", report.BundleVersion)
+	}
+}
+
+func TestDoctorReportsStaleOverride(t *testing.T) {
+	project := t.TempDir()
+	v1 := overrideSnapshot(t, "base v1\n")
+	createForOverride(t, project, v1)
+	writeProjectFile(t, project, "AGENTS.md", "adopted v1\n")
+	if _, err := Override(OverrideRequest{Project: project, Path: "AGENTS.md"}); err != nil {
+		t.Fatalf("Override() error = %v", err)
+	}
+
+	v2 := overrideSnapshot(t, "base v2\n")
+	report, err := Doctor(DoctorRequest{Project: project, Snapshot: v2, Getenv: emptyEnv})
+	if err != nil {
+		t.Fatalf("Doctor() error = %v", err)
+	}
+	if len(report.Overrides) != 1 || !report.Overrides[0].Stale {
+		t.Fatalf("overrides = %+v, want one stale override", report.Overrides)
+	}
+	if report.NextAction != "review" {
+		t.Errorf("next action = %q, want review for a stale override", report.NextAction)
+	}
+}
+
 func TestDoctorDoesNotWrite(t *testing.T) {
 	project := t.TempDir()
 	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {

@@ -148,7 +148,6 @@
   "check.lock_active": "active",
   "check.lock_stale": "stale",
   "apply.divergent_paths": "Divergent files: {paths}.",
-  "apply.divergent_action": "Review them; if an edit is intentional, convert it to an override. Generated content is engine-owned and was regenerated.",
   "setup.config_created": "Host config created: {path}.",
   "setup.config_preserved": "Host config preserved: {path}.",
   "setup.config_missing": "Host config {path}: missing keys: {keys}.",
@@ -162,5 +161,9 @@
   "override.failed": "Could not record the override: {error}",
   "override.not_configured": "The project is not configured; run create or adopt first.",
   "cli.invalid_language": "Unsupported language: {value}. Use es or en.",
-  "doctor.drift": "Drift: {count} file(s) differ from the manifest: {paths}. Run apply."
+  "doctor.drift": "Drift: {count} file(s) differ from the manifest: {paths}. Run apply.",
+  "apply.divergent_action_base": "Divergent base content: if an edit is intentional, run `atlasctl override <path>` to keep it; apply will not touch it.",
+  "apply.divergent_action_generated": "Divergent generated content: the engine regenerated it; a local edit is lost and cannot be overridden.",
+  "doctor.bundle_version": "Bundle version: {version}.",
+  "doctor.version_error": "Version check: {error}"
 }

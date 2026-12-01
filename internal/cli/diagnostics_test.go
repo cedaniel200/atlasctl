@@ -14,6 +14,33 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
+func TestCheckAcceptsSnapshotViaCLI(t *testing.T) {
+	snapshot := t.TempDir()
+	writeCLIFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
+	writeCLIFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\nLanguage: {{LANGUAGE_USER}}\n")
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	if _, errOut, code := runProject(t, project,
+		"create", "--snapshot", snapshot, "--host", "opencode", "--name", "demo",
+		"--description", "Demo", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev", "--content-lang", "en",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	writeCLIFile(t, project, "AGENTS.md", "adopted edit\n")
+	if _, errOut, code := runProject(t, project, "override", "AGENTS.md"); code != ExitOK {
+		t.Fatalf("override exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+
+	out, errOut, code := runProject(t, project, "--lang", "en", "check", "--snapshot", snapshot)
+	if code != ExitOK {
+		t.Fatalf("check exit code = %d, want %d: %s / %s", code, ExitOK, out, errOut)
+	}
+	if strings.Contains(out, "override AGENTS.md") {
+		t.Errorf("check output = %q, want no stale override with the same snapshot", out)
+	}
+}
+
 func TestCheckWithoutStateViaCLI(t *testing.T) {
 	project := t.TempDir()
 	_, errOut, code := runProject(t, project, "--lang", "es", "check")
@@ -192,6 +219,7 @@ func TestDoctorViaCLI(t *testing.T) {
 		{MsgDoctorTitle, nil},
 		{MsgDoctorBinary, map[string]string{"version": commands.EngineVersion}},
 		{MsgDoctorState, map[string]string{"schema": "2", "engine": commands.EngineVersion}},
+		{MsgDoctorBundleVersion, map[string]string{"version": "0.6.0"}},
 		{MsgDoctorHost, map[string]string{"id": "opencode", "source": catalog.T("doctor.source.flag", nil)}},
 		{MsgDoctorSpecNone, nil},
 		{MsgDoctorSetupComplete, nil},
@@ -202,6 +230,76 @@ func TestDoctorViaCLI(t *testing.T) {
 		if want := catalog.T(line.id, line.args); !strings.Contains(out, want) {
 			t.Errorf("stdout = %q, want %q", out, want)
 		}
+	}
+}
+
+func TestDoctorReportsVersionMismatchViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	_, _, code := runProject(t, project,
+		"--lang", "es", "create",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	written := cliState(t, project)
+	written.EngineVersion = "0.7.0"
+	if err := state.Save(filepath.Join(project, ".atlas", "state.json"), written); err != nil {
+		t.Fatalf("state.Save() error = %v", err)
+	}
+
+	out, errOut, code := runProject(t, project, "--lang", "es", "doctor")
+	if code != ExitOK {
+		t.Fatalf("doctor exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	catalog := i18n.New(i18n.Spanish)
+	if want := catalog.T(MsgDoctorVersionError, map[string]string{
+		"error": "commands: project state requires atlasctl >= 0.7.0; this binary is " + commands.EngineVersion,
+	}); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+	if want := catalog.T(MsgDoctorNextReview, nil); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+}
+
+func TestDoctorReportsStaleOverrideViaCLI(t *testing.T) {
+	writeSnapshot := func(t *testing.T, base string) string {
+		t.Helper()
+		snapshot := t.TempDir()
+		writeCLIFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
+		writeCLIFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\nLanguage: {{LANGUAGE_USER}}\n\n"+base)
+		return snapshot
+	}
+	v1 := writeSnapshot(t, "base v1\n")
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	if _, errOut, code := runProject(t, project,
+		"create", "--snapshot", v1, "--host", "opencode", "--name", "demo",
+		"--description", "Demo", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev", "--content-lang", "en",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	writeCLIFile(t, project, "AGENTS.md", "adopted edit\n")
+	if _, errOut, code := runProject(t, project, "override", "AGENTS.md"); code != ExitOK {
+		t.Fatalf("override exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+
+	v2 := writeSnapshot(t, "base v2\n")
+	out, errOut, code := runProject(t, project, "--lang", "es", "doctor", "--snapshot", v2)
+	if code != ExitOK {
+		t.Fatalf("doctor exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	catalog := i18n.New(i18n.Spanish)
+	if !strings.Contains(out, "override AGENTS.md") {
+		t.Errorf("stdout = %q, want the stale override line", out)
+	}
+	if want := catalog.T(MsgDoctorNextReview, nil); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
 	}
 }
 
