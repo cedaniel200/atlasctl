@@ -177,12 +177,25 @@ func Migrate(request MigrateRequest) (MigrateResult, error) {
 			rollbackManifest(manifestPath, manifestBytes)
 			rollbackState(statePath, stateBytes)
 			rollbackDispatcher(request.Project, dispatcherState)
-			return result, fmt.Errorf("commands: could not remove %q; migration rolled back: %w", relative, err)
+			result.Plan.RemoveNew = removed
+			return result, partialRemovalError(relative, removed, err)
 		}
 		removed = append(removed, relative)
 	}
 	result.Plan.RemoveNew = removed
 	return result, nil
+}
+
+// partialRemovalError states exactly what the rollback did and what it could not
+// undo: the state, manifest and dispatcher are restored, but .new files already
+// removed stay removed.
+func partialRemovalError(failed string, removed []string, cause error) error {
+	restored := "state, manifest and dispatcher were restored"
+	if len(removed) == 0 {
+		return fmt.Errorf("commands: could not remove %q: %w; %s; no .new files had been removed", failed, cause, restored)
+	}
+	return fmt.Errorf("commands: could not remove %q: %w; %s, but %d .new file(s) were already removed and were not restored: %s",
+		failed, cause, restored, len(removed), strings.Join(removed, ", "))
 }
 
 func migrationError(err error) error {

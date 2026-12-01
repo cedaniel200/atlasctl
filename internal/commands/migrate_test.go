@@ -126,6 +126,65 @@ func TestMigrateProducesGreenCheck(t *testing.T) {
 	}
 }
 
+func TestMigrateReportsPartialNewCleanup(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory write permissions")
+	}
+	project := t.TempDir()
+	writeV1State(t, project, "configured", "docs")
+	writeV1Manifest(t, project, "0.4.0", map[string]v1File{
+		"AGENTS.md": {Origin: "core", SHA256: content.Checksum([]byte("base\n")), Ownership: "managed"},
+	})
+	writeProjectFile(t, project, "AGENTS.md", "base\n")
+	writeProjectFile(t, project, ".atlas/tmp/ok.md.new", "ok\n")
+	writeProjectFile(t, project, "zz-fail.md.new", "fail\n")
+
+	snapshot := t.TempDir()
+	writeProjectFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
+	writeProjectFile(t, snapshot, "dev/.atlas/tmp/ok.md", "ok\n")
+	writeProjectFile(t, snapshot, "dev/zz-fail.md", "fail\n")
+
+	if err := os.Chmod(project, 0o555); err != nil {
+		t.Fatalf("Chmod(project) error = %v", err)
+	}
+	defer func() { _ = os.Chmod(project, 0o755) }()
+
+	result, err := Migrate(MigrateRequest{Project: project, Snapshot: snapshot, Confirm: confirmMigration})
+	if err == nil {
+		t.Fatal("Migrate() error = nil, want a .new cleanup failure")
+	}
+	_ = os.Chmod(project, 0o755)
+	message := err.Error()
+	for _, want := range []string{
+		"state, manifest and dispatcher were restored",
+		"1 .new file(s) were already removed",
+		".atlas/tmp/ok.md.new",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("error = %q, want %q", message, want)
+		}
+	}
+	if strings.Contains(message, "migration rolled back") {
+		t.Errorf("error = %q, must not promise a full rollback", message)
+	}
+	if _, statErr := os.Stat(filepath.Join(project, filepath.FromSlash(".atlas/tmp/ok.md.new"))); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("removed .new still exists: %v", statErr)
+	}
+	if _, statErr := os.Stat(filepath.Join(project, "zz-fail.md.new")); statErr != nil {
+		t.Errorf("failed .new was removed: %v", statErr)
+	}
+	if len(result.Plan.RemoveNew) != 1 || result.Plan.RemoveNew[0] != ".atlas/tmp/ok.md.new" {
+		t.Errorf("removed .new = %v, want the one already removed", result.Plan.RemoveNew)
+	}
+	restored, loadErr := state.Load(filepath.Join(project, ".atlas", "state.json"))
+	if loadErr != nil {
+		t.Fatalf("state.Load() error = %v", loadErr)
+	}
+	if restored.SchemaVersion != 1 {
+		t.Errorf("state schema = %d, want the v1 rollback", restored.SchemaVersion)
+	}
+}
+
 func TestMigrateCleansMatchingNewAndKeepsDivergent(t *testing.T) {
 	project := t.TempDir()
 	writeV1State(t, project, "configured", "docs")
