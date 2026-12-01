@@ -10,6 +10,7 @@ const (
 	MsgMissingFlagValue             = "cli.missing_flag_value"
 	MsgConflictingFlags             = "cli.conflicting_flags"
 	MsgInvalidStackFlag             = "cli.invalid_stack"
+	MsgInvalidLanguageFlag          = "cli.invalid_language"
 	MsgNotImplemented               = "cli.not_implemented"
 	MsgSetupCreated                 = "setup.created"
 	MsgSetupAdopted                 = "setup.adopted"
