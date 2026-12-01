@@ -456,6 +456,12 @@ func preview(planned *plan.Plan) *apply.Report {
 		}
 		if action.Divergent {
 			report.Divergent = append(report.Divergent, action.Path)
+			switch action.Layer {
+			case state.LayerBase:
+				report.DivergentBase = append(report.DivergentBase, action.Path)
+			case state.LayerGenerated:
+				report.DivergentGenerated = append(report.DivergentGenerated, action.Path)
+			}
 		}
 	}
 	return report

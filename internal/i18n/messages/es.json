@@ -148,7 +148,6 @@
   "check.lock_active": "activo",
   "check.lock_stale": "obsoleto",
   "apply.divergent_paths": "Archivos divergentes: {paths}.",
-  "apply.divergent_action": "Revísalos; si un cambio es intencional, conviértelo en override. El contenido generado es del motor y se regeneró.",
   "setup.config_created": "Configuración del host creada: {path}.",
   "setup.config_preserved": "Configuración del host conservada: {path}.",
   "setup.config_missing": "Configuración del host {path}: faltan claves: {keys}.",
@@ -162,5 +161,7 @@
   "override.failed": "No se pudo registrar el override: {error}",
   "override.not_configured": "El proyecto no está configurado; ejecuta create o adopt primero.",
   "cli.invalid_language": "Idioma no soportado: {value}. Usa es o en.",
-  "doctor.drift": "Deriva: {count} archivo(s) difieren del manifiesto: {paths}. Ejecuta apply."
+  "doctor.drift": "Deriva: {count} archivo(s) difieren del manifiesto: {paths}. Ejecuta apply.",
+  "apply.divergent_action_base": "Contenido base divergente: si un cambio es intencional, ejecuta `atlasctl override <ruta>` para conservarlo; apply no lo tocará.",
+  "apply.divergent_action_generated": "Contenido generado divergente: el motor lo regeneró; la edición local se pierde y no se puede convertir en override."
 }

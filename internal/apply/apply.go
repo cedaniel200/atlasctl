@@ -21,13 +21,16 @@ const manifestPath = ".atlas/manifest.json"
 
 // Report groups the outcome of an application by category. A divergent file is
 // also listed in Updated when it was regenerated or in Conserved when it was
-// left alone.
+// left alone. DivergentBase and DivergentGenerated split the divergent paths by
+// layer so the CLI can give the advice that applies to each one.
 type Report struct {
-	Updated   []string
-	Conserved []string
-	Divergent []string
-	Pruned    []string
-	Preserved []string
+	Updated            []string
+	Conserved          []string
+	Divergent          []string
+	DivergentBase      []string
+	DivergentGenerated []string
+	Pruned             []string
+	Preserved          []string
 }
 
 // Request is the input of an application. Allowed lists the project routes the
@@ -119,6 +122,12 @@ func execute(request Request) (*Report, error) {
 		}
 		if action.Divergent {
 			report.Divergent = append(report.Divergent, action.Path)
+			switch action.Layer {
+			case state.LayerBase:
+				report.DivergentBase = append(report.DivergentBase, action.Path)
+			case state.LayerGenerated:
+				report.DivergentGenerated = append(report.DivergentGenerated, action.Path)
+			}
 		}
 	}
 
@@ -136,6 +145,8 @@ func execute(request Request) (*Report, error) {
 	sort.Strings(report.Updated)
 	sort.Strings(report.Conserved)
 	sort.Strings(report.Divergent)
+	sort.Strings(report.DivergentBase)
+	sort.Strings(report.DivergentGenerated)
 	sort.Strings(report.Pruned)
 	sort.Strings(report.Preserved)
 	return report, nil

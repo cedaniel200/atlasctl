@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cedaniel200/atlasctl/internal/hooks"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
 )
 
@@ -238,12 +239,37 @@ func TestApplyReportsDivergentPathsViaCLI(t *testing.T) {
 		t.Fatalf("apply exit code = %d, want %d: %s", code, ExitOK, errOut)
 	}
 	catalog := i18n.New(i18n.English)
-	for _, id := range []string{MsgApplyDivergentPaths, MsgApplyDivergentAction} {
+	for _, id := range []string{MsgApplyDivergentPaths, MsgApplyBaseAdvice} {
 		if want := catalog.T(id, map[string]string{"paths": "AGENTS.md"}); !strings.Contains(out, want) {
 			t.Errorf("stdout = %q, want %q", out, want)
 		}
 	}
 	if got := readCLIFile(t, project, "AGENTS.md"); got != "edited by the adopter\n" {
 		t.Errorf("AGENTS.md = %q, want the adopter edit preserved", got)
+	}
+}
+
+func TestApplyDistinguishesGeneratedDivergenceViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	if _, _, code := runProject(t, project,
+		"create", "--host", "opencode", "--name", "demo",
+		"--description", "Demo", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	writeCLIFile(t, project, hooks.DispatcherPath, "#!/bin/sh\necho edited\n")
+
+	out, errOut, code := runProject(t, project, "--lang", "en", "apply")
+	if code != ExitOK {
+		t.Fatalf("apply exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	catalog := i18n.New(i18n.English)
+	if want := catalog.T(MsgApplyGeneratedAdvice, nil); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want the generated advice %q", out, want)
+	}
+	if unwanted := catalog.T(MsgApplyBaseAdvice, nil); strings.Contains(out, unwanted) {
+		t.Errorf("stdout = %q, does not want the base override advice", out)
 	}
 }

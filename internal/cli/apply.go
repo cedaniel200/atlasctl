@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/cedaniel200/atlasctl/internal/apply"
 	"github.com/cedaniel200/atlasctl/internal/commands"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
 )
@@ -42,7 +43,7 @@ func runApply(options options, env Env, catalog i18n.Catalog) int {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDivergent, map[string]string{"count": strconv.Itoa(len(report.Divergent))}))
 		if len(report.Divergent) > 0 {
 			fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDivergentPaths, map[string]string{"paths": strings.Join(report.Divergent, ", ")}))
-			fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDivergentAction, nil))
+			printDivergentAdvice(catalog, env, report)
 		}
 		fmt.Fprintln(env.Stdout, catalog.T(MsgApplyPruned, map[string]string{"count": strconv.Itoa(len(report.Pruned))}))
 		if len(report.Preserved) > 0 {
@@ -50,6 +51,18 @@ func runApply(options options, env Env, catalog i18n.Catalog) int {
 		}
 	}
 	return ExitOK
+}
+
+// printDivergentAdvice gives the advice that matches each divergent layer: a
+// base edit can be kept as an override, while generated content is regenerated
+// and cannot be overridden.
+func printDivergentAdvice(catalog i18n.Catalog, env Env, report *apply.Report) {
+	if len(report.DivergentBase) > 0 {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgApplyBaseAdvice, nil))
+	}
+	if len(report.DivergentGenerated) > 0 {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgApplyGeneratedAdvice, nil))
+	}
 }
 
 // parseApplyArgs parses the flags that may override the stored configuration.
