@@ -97,6 +97,9 @@ func runSetup(options options, env Env, catalog i18n.Catalog) int {
 			fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDivergentPaths, map[string]string{"paths": strings.Join(result.Report.Divergent, ", ")}))
 			printDivergentAdvice(catalog, env, result.Report)
 		}
+		if len(result.Report.Dropped) > 0 {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDropped, map[string]string{"paths": strings.Join(result.Report.Dropped, ", ")}))
+		}
 	}
 	if len(result.Pending) > 0 {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupPending, map[string]string{"pending": strings.Join(result.Pending, ", ")}))

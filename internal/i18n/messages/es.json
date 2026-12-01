@@ -165,5 +165,11 @@
   "apply.divergent_action_base": "Contenido base divergente: si un cambio es intencional, ejecuta `atlasctl override <ruta>` para conservarlo; apply no lo tocará.",
   "apply.divergent_action_generated": "Contenido generado divergente: el motor lo regeneró; la edición local se pierde y no se puede convertir en override.",
   "doctor.bundle_version": "Versión del bundle: {version}.",
-  "doctor.version_error": "Comprobación de versión: {error}"
+  "doctor.version_error": "Comprobación de versión: {error}",
+  "check.migration_required": "Este proyecto usa el esquema v1; ejecuta `atlasctl migrate` antes de aplicar contenido.",
+  "doctor.migration_required": "Hace falta migrar: este proyecto usa el esquema v1; ejecuta `atlasctl migrate`.",
+  "doctor.next.migrate": "Siguiente acción: ejecuta atlasctl migrate.",
+  "migrate.hooks_active": "Hooks: activos en .atlas/hooks; guards.d está listo.",
+  "migrate.hooks_inactive": "Hooks: inactivos (no es la raíz de un repositorio Git o core.hooksPath es ajeno); ejecuta apply tras configurar Git.",
+  "apply.dropped": "Entradas de manifiesto descartadas: {paths}."
 }

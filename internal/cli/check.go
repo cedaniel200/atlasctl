@@ -30,6 +30,12 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 		return ExitError
 	}
 
+	if report.MigrationRequired {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckTitle, nil))
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckMigrationRequired, nil))
+		return ExitFindings
+	}
+
 	fmt.Fprintln(env.Stdout, catalog.T(MsgCheckTitle, nil))
 	for _, item := range report.Setup {
 		fmt.Fprintln(env.Stdout, setupLine(catalog, item))

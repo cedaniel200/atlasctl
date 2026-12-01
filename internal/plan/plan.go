@@ -119,6 +119,9 @@ type Plan struct {
 	Actions   []Action
 	Conflicts []Conflict
 	Manifest  *state.Manifest
+	// Dropped lists manifest entries of absent owned or override files that the
+	// plan removes. An override's base is restored when it is still published.
+	Dropped []string
 }
 
 type desiredFile struct {
@@ -155,7 +158,7 @@ func Build(request Request) (*Plan, error) {
 	}
 
 	paths := unionPaths(desired, manifestFiles)
-	probes, keepOnly := probeManifest(paths, desired, manifestFiles)
+	probes, keepOnly := probeManifest(paths, desired, manifestFiles, request.Reader)
 	report, err := classify.Classify(probes, request.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("plan: %w", err)
@@ -202,6 +205,10 @@ func Build(request Request) (*Plan, error) {
 			}
 			planned.Actions = append(planned.Actions, action)
 		}
+		if tracked && probe.Status == classify.StatusAbsent &&
+			(entry.Layer == state.LayerOwned || entry.Layer == state.LayerOverrides) {
+			planned.Dropped = append(planned.Dropped, filePath)
+		}
 		if include {
 			planned.Manifest.Files[filePath] = newEntry
 		}
@@ -214,10 +221,17 @@ func Build(request Request) (*Plan, error) {
 		if action.Path != "" {
 			planned.Actions = append(planned.Actions, action)
 		}
+		if !include {
+			if previous, ok := manifestFiles[owned.Path]; ok &&
+				(previous.Layer == state.LayerOwned || previous.Layer == state.LayerOverrides) {
+				planned.Dropped = append(planned.Dropped, owned.Path)
+			}
+		}
 		if include {
 			planned.Manifest.Files[owned.Path] = entry
 		}
 	}
+	sort.Strings(planned.Dropped)
 	return planned, nil
 }
 
@@ -234,8 +248,11 @@ func decideOwned(owned Owned, entry state.ManifestFile, reader classify.Reader) 
 	}
 	switch {
 	case tracked && entry.Layer == state.LayerOwned:
-		if absent && owned.Seed {
-			return Action{Path: owned.Path, Kind: Create, Layer: state.LayerOwned, Data: owned.Data}, template, true, nil
+		if absent {
+			if owned.Seed {
+				return Action{Path: owned.Path, Kind: Create, Layer: state.LayerOwned, Data: owned.Data}, template, true, nil
+			}
+			return Action{}, state.ManifestFile{}, false, nil
 		}
 		// Owned content is never overwritten, pruned or re-hashed by apply.
 		return Action{Path: owned.Path, Kind: Keep, Layer: state.LayerOwned}, entry, true, nil
@@ -244,7 +261,7 @@ func decideOwned(owned Owned, entry state.ManifestFile, reader classify.Reader) 
 			if owned.Seed {
 				return Action{Path: owned.Path, Kind: Create, Layer: state.LayerOwned, Data: owned.Data}, template, true, nil
 			}
-			return Action{Path: owned.Path, Kind: Keep, Layer: state.LayerOwned}, entry, true, nil
+			return Action{}, state.ManifestFile{}, false, nil
 		}
 		preserved := template
 		preserved.SHA256 = content.Checksum(existing)
@@ -265,10 +282,10 @@ func decideOwned(owned Owned, entry state.ManifestFile, reader classify.Reader) 
 }
 
 // probeManifest selects the files whose disk content matters and the paths that
-// are kept without reading them. Overrides and owned content is never compared
-// against the disk: an override's hash is the base it was written on, not its
-// own content.
-func probeManifest(paths []string, desired map[string]desiredFile, manifest map[string]state.ManifestFile) (*state.Manifest, map[string]bool) {
+// are kept without reading them. Overrides and owned content is not compared
+// against the disk, but its absence is checked so a dangling entry can be
+// dropped or the base restored.
+func probeManifest(paths []string, desired map[string]desiredFile, manifest map[string]state.ManifestFile, reader classify.Reader) (*state.Manifest, map[string]bool) {
 	probes := &state.Manifest{
 		SchemaVersion: state.SchemaVersion,
 		Files:         make(map[string]state.ManifestFile, len(paths)),
@@ -290,6 +307,16 @@ func probeManifest(paths []string, desired map[string]desiredFile, manifest map[
 		}
 		if governing, ok := classify.Resolve(filePath, claims); ok {
 			if governing.Layer == state.LayerOverrides || governing.Layer == state.LayerOwned {
+				if _, err := reader.Read(filePath); err != nil {
+					if tracked {
+						probes.Files[filePath] = entry
+					} else if wanted {
+						probes.Files[filePath] = state.ManifestFile{
+							Bundle: file.bundle, Origin: file.origin, Layer: file.layer, SHA256: file.sha,
+						}
+					}
+					continue
+				}
 				keepOnly[filePath] = true
 				continue
 			}
@@ -415,7 +442,14 @@ func decideOrphan(filePath string, entry state.ManifestFile, probe classify.File
 			return Action{Path: filePath, Kind: Keep, Layer: entry.Layer, Podeable: true}, entry, true
 		}
 	default:
-		// Overrides, owned and unknown layers are never touched.
+		// Overrides and owned content are never touched while the file exists.
+		// An absent one leaves a dangling entry, so the entry is dropped; an
+		// override with a published base is restored by decideBase before reaching
+		// this point.
+		if probe.Status == classify.StatusAbsent &&
+			(entry.Layer == state.LayerOverrides || entry.Layer == state.LayerOwned) {
+			return Action{}, state.ManifestFile{}, false
+		}
 		return Action{Path: filePath, Kind: Keep, Layer: entry.Layer}, entry, true
 	}
 }

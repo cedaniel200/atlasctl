@@ -2,6 +2,9 @@ package commands
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -104,6 +107,36 @@ func TestCheckWarnsStaleOverride(t *testing.T) {
 	}
 	if report.Recommendations == 0 {
 		t.Error("check did not recommend reviewing the stale override")
+	}
+}
+
+func TestApplyRestoresBaseWhenOverrideDeleted(t *testing.T) {
+	project := t.TempDir()
+	snapshot := overrideSnapshot(t, "base v1\n")
+	createForOverride(t, project, snapshot)
+	writeProjectFile(t, project, "AGENTS.md", "adopted v1\n")
+	if _, err := Override(OverrideRequest{Project: project, Path: "AGENTS.md"}); err != nil {
+		t.Fatalf("Override() error = %v", err)
+	}
+	if err := os.Remove(filepath.Join(project, "AGENTS.md")); err != nil {
+		t.Fatalf("Remove(AGENTS.md) error = %v", err)
+	}
+
+	result, err := Apply(ApplyRequest{Project: project, Snapshot: snapshot})
+	if err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+	if !slices.Contains(result.Report.Dropped, "AGENTS.md") {
+		t.Errorf("dropped = %v, want AGENTS.md", result.Report.Dropped)
+	}
+	if !slices.Contains(result.Report.Updated, "AGENTS.md") {
+		t.Errorf("updated = %v, want the restored base", result.Report.Updated)
+	}
+	if got := readProjectFile(t, project, "AGENTS.md"); !strings.Contains(got, "base v1") {
+		t.Errorf("AGENTS.md = %q, want the base restored", got)
+	}
+	if entry, ok := readManifestFile(t, project, "AGENTS.md"); !ok || entry.Layer != state.LayerBase {
+		t.Errorf("manifest entry = %+v, want base", entry)
 	}
 }
 

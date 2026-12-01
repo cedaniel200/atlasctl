@@ -77,20 +77,21 @@ type SpecStatus struct {
 
 // CheckReport is the read-only inspection of an adopted project.
 type CheckReport struct {
-	State            *state.State
-	Manifest         *state.Manifest
-	Setup            []SetupStatus
-	Stacks           []StackStatus
-	Overrides        []OverrideStatus
-	OverrideError    string
-	Files            []FileStatus
-	Lock             projectlock.Status
-	Dispatcher       *FileStatus
-	Hooks            hooks.Report
-	HooksRecommended bool
-	Spec             SpecStatus
-	Layout           spec.Layout
-	Recommendations  int
+	State             *state.State
+	Manifest          *state.Manifest
+	MigrationRequired bool
+	Setup             []SetupStatus
+	Stacks            []StackStatus
+	Overrides         []OverrideStatus
+	OverrideError     string
+	Files             []FileStatus
+	Lock              projectlock.Status
+	Dispatcher        *FileStatus
+	Hooks             hooks.Report
+	HooksRecommended  bool
+	Spec              SpecStatus
+	Layout            spec.Layout
+	Recommendations   int
 }
 
 // Check inspects an adopted project without writing anything. Pending setup is
@@ -100,7 +101,7 @@ func Check(request CheckRequest) (CheckReport, error) {
 	if request.Project == "" {
 		return CheckReport{}, errors.New("commands: project root is required")
 	}
-	existing, manifest, err := loadExisting(request.Project)
+	existing, manifest, err := loadExistingAny(request.Project)
 	if err != nil {
 		return CheckReport{}, err
 	}
@@ -109,6 +110,17 @@ func Check(request CheckRequest) (CheckReport, error) {
 	}
 
 	report := CheckReport{State: existing, Manifest: manifest}
+	if needsMigration(existing, manifest) {
+		report.MigrationRequired = true
+		report.Setup = setupStatuses(request.Project, existing)
+		report.Stacks = stackStatuses(request.Project, existing)
+		report.Lock, err = projectlock.Inspect(request.Project)
+		if err != nil {
+			return CheckReport{}, err
+		}
+		report.Recommendations = 1
+		return report, nil
+	}
 	report.Setup = setupStatuses(request.Project, existing)
 	report.Stacks = stackStatuses(request.Project, existing)
 	report.Overrides, report.OverrideError = overrideStatuses(request, existing, manifest)
@@ -257,6 +269,13 @@ func overrideStatuses(request CheckRequest, existing *state.State, manifest *sta
 	return overrides, ""
 }
 
+func needsMigration(existing *state.State, manifest *state.Manifest) bool {
+	if existing != nil && existing.SchemaVersion != state.SchemaVersion {
+		return true
+	}
+	return manifest != nil && manifest.SchemaVersion != state.SchemaVersion
+}
+
 func stackStatuses(project string, existing *state.State) []StackStatus {
 	statuses := make([]StackStatus, 0, len(existing.Stacks))
 	for _, stack := range existing.Stacks {
@@ -360,6 +379,7 @@ type DoctorReport struct {
 	OverrideError          string
 	VersionError           string
 	BundleVersion          string
+	MigrationRequired      bool
 	Lock                   projectlock.Status
 	NextAction             string
 }
@@ -371,7 +391,7 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 	if request.Project == "" {
 		return DoctorReport{}, errors.New("commands: project root is required")
 	}
-	existing, manifest, err := loadExisting(request.Project)
+	existing, manifest, err := loadExistingAny(request.Project)
 	if err != nil {
 		return DoctorReport{}, err
 	}
@@ -387,6 +407,15 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 		Profile:       existing.Profile,
 		Stacks:        stackStatuses(request.Project, existing),
 		BundleVersion: existing.Content.BundleVersion,
+	}
+	if needsMigration(existing, manifest) {
+		report.MigrationRequired = true
+		report.Lock, err = projectlock.Inspect(request.Project)
+		if err != nil {
+			return DoctorReport{}, err
+		}
+		report.NextAction = "migrate"
+		return report, nil
 	}
 	if err := ensureWritableVersion(existing, manifest); err != nil {
 		report.VersionError = err.Error()
