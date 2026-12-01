@@ -41,7 +41,7 @@ func resolveBundles(request Request, resolved *state.State, pending map[string]b
 	}
 
 	resolved.Bundles = []string{DefaultBundle}
-	pending[PendingBundles] = true
+	delete(pending, PendingBundles)
 	return resolved.Bundles, "", nil
 }
 
