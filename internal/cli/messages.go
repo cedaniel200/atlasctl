@@ -39,6 +39,7 @@ const (
 	MsgApplyGeneratedAdvice         = "apply.divergent_action_generated"
 	MsgApplyPruned                  = "apply.pruned"
 	MsgApplyPreserved               = "apply.preserved"
+	MsgApplyDropped                 = "apply.dropped"
 	MsgApplyNotConfigured           = "apply.not_configured"
 	MsgApplyFailed                  = "apply.failed"
 	MsgCheckTitle                   = "check.title"

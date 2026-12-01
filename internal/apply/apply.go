@@ -31,6 +31,7 @@ type Report struct {
 	DivergentGenerated []string
 	Pruned             []string
 	Preserved          []string
+	Dropped            []string
 }
 
 // Request is the input of an application. Allowed lists the project routes the
@@ -141,6 +142,7 @@ func execute(request Request) (*Report, error) {
 			report.Pruned = append(report.Pruned, directory)
 		}
 	}
+	report.Dropped = append(report.Dropped, request.Plan.Dropped...)
 
 	sort.Strings(report.Updated)
 	sort.Strings(report.Conserved)
@@ -149,6 +151,7 @@ func execute(request Request) (*Report, error) {
 	sort.Strings(report.DivergentGenerated)
 	sort.Strings(report.Pruned)
 	sort.Strings(report.Preserved)
+	sort.Strings(report.Dropped)
 	return report, nil
 }
 

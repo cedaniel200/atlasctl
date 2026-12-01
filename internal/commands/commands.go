@@ -500,6 +500,7 @@ func preview(planned *plan.Plan) *apply.Report {
 			}
 		}
 	}
+	report.Dropped = append(report.Dropped, planned.Dropped...)
 	return report
 }
 
