@@ -165,5 +165,8 @@
   "apply.divergent_action_base": "Divergent base content: if an edit is intentional, run `atlasctl override <path>` to keep it; apply will not touch it.",
   "apply.divergent_action_generated": "Divergent generated content: the engine regenerated it; a local edit is lost and cannot be overridden.",
   "doctor.bundle_version": "Bundle version: {version}.",
-  "doctor.version_error": "Version check: {error}"
+  "doctor.version_error": "Version check: {error}",
+  "check.migration_required": "This project uses schema v1; run `atlasctl migrate` before applying content.",
+  "doctor.migration_required": "Migration required: this project uses schema v1; run `atlasctl migrate`.",
+  "doctor.next.migrate": "Next action: run atlasctl migrate."
 }

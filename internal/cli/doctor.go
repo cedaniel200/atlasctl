@@ -35,6 +35,22 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 		return ExitError
 	}
 
+	if report.MigrationRequired {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorTitle, nil))
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorBinary, map[string]string{"version": commands.EngineVersion}))
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorState, map[string]string{
+			"schema": strconv.Itoa(report.State.SchemaVersion),
+			"engine": valueOrNone(catalog, report.State.EngineVersion),
+		}))
+		manifestLine(catalog, env, report)
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorBundleVersion, map[string]string{
+			"version": valueOrNone(catalog, report.BundleVersion),
+		}))
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorMigrationRequired, nil))
+		fmt.Fprintln(env.Stdout, nextActionLine(catalog, report.NextAction))
+		return ExitOK
+	}
+
 	fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorTitle, nil))
 	fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorBinary, map[string]string{
 		"version": commands.EngineVersion,
@@ -204,6 +220,8 @@ func nextActionLine(catalog i18n.Catalog, action string) string {
 		return catalog.T(MsgDoctorNextApply, nil)
 	case "review":
 		return catalog.T(MsgDoctorNextReview, nil)
+	case "migrate":
+		return catalog.T(MsgDoctorNextMigrate, nil)
 	default:
 		return catalog.T(MsgDoctorNextNone, nil)
 	}

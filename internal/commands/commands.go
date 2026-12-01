@@ -544,15 +544,37 @@ func loadExisting(project string) (*state.State, *state.Manifest, error) {
 	return existing, manifest, nil
 }
 
-func loadState(path string) (*state.State, error) {
+func loadExistingAny(project string) (*state.State, *state.Manifest, error) {
+	statePath := filepath.Join(project, ".atlas", "state.json")
+	existing, err := loadStateAny(statePath)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	manifestPath := filepath.Join(project, ".atlas", "manifest.json")
+	manifest, err := loadManifestAny(manifestPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	return existing, manifest, nil
+}
+
+func loadStateAny(path string) (*state.State, error) {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err
 	}
-	loaded, err := state.Load(path)
+	return state.Load(path)
+}
+
+func loadState(path string) (*state.State, error) {
+	loaded, err := loadStateAny(path)
 	if err != nil {
 		return nil, err
+	}
+	if loaded == nil {
+		return nil, nil
 	}
 	if loaded.SchemaVersion != state.SchemaVersion {
 		return nil, fmt.Errorf("commands: state schema %d requires atlasctl migrate", loaded.SchemaVersion)
@@ -560,15 +582,22 @@ func loadState(path string) (*state.State, error) {
 	return loaded, nil
 }
 
-func loadManifest(path string) (*state.Manifest, error) {
+func loadManifestAny(path string) (*state.Manifest, error) {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err
 	}
-	loaded, err := state.LoadManifest(path)
+	return state.LoadManifest(path)
+}
+
+func loadManifest(path string) (*state.Manifest, error) {
+	loaded, err := loadManifestAny(path)
 	if err != nil {
 		return nil, err
+	}
+	if loaded == nil {
+		return nil, nil
 	}
 	if loaded.SchemaVersion != state.SchemaVersion {
 		return nil, fmt.Errorf("commands: manifest schema %d requires atlasctl migrate", loaded.SchemaVersion)
