@@ -286,14 +286,13 @@ func TestCreateRemovesSeededProfileWhenPlaceholdersFail(t *testing.T) {
 	writeProjectFile(t, project, "go.mod", "module example\n")
 	snapshot := t.TempDir()
 	writeProjectFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
-	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{ONE_LINE_DESCRIPTION}}\n\n{{STACK_SUMMARY}}\n")
+	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{NOPE}}\n")
 
 	answers := fullStackAnswers()
-	answers.Description = ""
 	req := request(t, project, answers)
 	req.Snapshot = snapshot
-	if _, err := Create(req); err == nil || !strings.Contains(err.Error(), "ONE_LINE_DESCRIPTION") {
-		t.Fatalf("Create() error = %v, want the missing description", err)
+	if _, err := Create(req); err == nil || !strings.Contains(err.Error(), "unknown placeholder") {
+		t.Fatalf("Create() error = %v, want the unknown placeholder", err)
 	}
 	if _, err := os.Stat(filepath.Join(project, ".atlas", "profiles", "go.yaml")); !os.IsNotExist(err) {
 		t.Errorf("the seeded profile survived a failed create: %v", err)
