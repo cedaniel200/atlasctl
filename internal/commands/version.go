@@ -15,23 +15,39 @@ type engineVersion struct {
 	patch int
 }
 
-// ensureWritableVersion refuses a project whose recorded engine version is
-// newer than this binary. It runs before any planning or write, so an older
-// binary never downgrades a project.
-func ensureWritableVersion(existing *state.State) error {
-	if existing == nil || strings.TrimSpace(existing.EngineVersion) == "" {
-		return nil
-	}
-	required, err := parseEngineVersion(existing.EngineVersion)
-	if err != nil {
-		return fmt.Errorf("commands: project engine version %q is not comparable: %w", existing.EngineVersion, err)
-	}
+// ensureWritableVersion refuses a project whose recorded engine version in the
+// state or the manifest is newer than this binary. It runs before any planning
+// or write, so an older binary never downgrades a project. Both records are
+// checked because a manifest can advance while the state is stale.
+func ensureWritableVersion(existing *state.State, manifest *state.Manifest) error {
 	current, err := parseEngineVersion(EngineVersion)
 	if err != nil {
 		return fmt.Errorf("commands: binary engine version %q is not comparable: %w", EngineVersion, err)
 	}
-	if compareEngineVersions(current, required) < 0 {
-		return fmt.Errorf("commands: project requires atlasctl >= %s; this binary is %s", existing.EngineVersion, EngineVersion)
+	checks := []struct {
+		source  string
+		version string
+	}{
+		{"state", ""},
+		{"manifest", ""},
+	}
+	if existing != nil {
+		checks[0].version = existing.EngineVersion
+	}
+	if manifest != nil {
+		checks[1].version = manifest.EngineVersion
+	}
+	for _, check := range checks {
+		if strings.TrimSpace(check.version) == "" {
+			continue
+		}
+		required, err := parseEngineVersion(check.version)
+		if err != nil {
+			return fmt.Errorf("commands: project %s engine version %q is not comparable: %w", check.source, check.version, err)
+		}
+		if compareEngineVersions(current, required) < 0 {
+			return fmt.Errorf("commands: project %s requires atlasctl >= %s; this binary is %s", check.source, check.version, EngineVersion)
+		}
 	}
 	return nil
 }

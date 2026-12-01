@@ -25,19 +25,20 @@ const DefaultBundle = "dev"
 // Answers carries the flag equivalents of the interview. Empty values mean the
 // question was not answered by a flag.
 type Answers struct {
-	Host        string
-	Name        string
-	Description string
-	Domain      string
-	BasePackage string
-	Docs        string
-	NoDocs      bool
-	Decisions   string
-	NoDecisions bool
-	Bundles     []string
-	Preset      string
-	Profile     string
-	Stacks      []StackAnswer
+	Host            string
+	Name            string
+	Description     string
+	Domain          string
+	BasePackage     string
+	Docs            string
+	NoDocs          bool
+	Decisions       string
+	NoDecisions     bool
+	Bundles         []string
+	Preset          string
+	Profile         string
+	Stacks          []StackAnswer
+	ContentLanguage string
 }
 
 // StackAnswer is one explicit --stack <id>=<path> declaration.
@@ -239,9 +240,34 @@ func hostDetectionHint(resolution host.Resolution) string {
 }
 
 func resolveLanguage(request Request, resolved *state.State, pending map[string]bool, cliLanguage string) error {
-	if request.LangSet {
-		resolved.Language = state.Language{CLI: cliLanguage, User: cliLanguage, Agent: "en"}
+	if request.Answers.ContentLanguage != "" {
+		language, ok := i18n.Parse(request.Answers.ContentLanguage)
+		if !ok {
+			return fmt.Errorf("setup: unsupported language %q", request.Answers.ContentLanguage)
+		}
+		resolved.Language.User = string(language)
+		if request.LangSet || resolved.Language.CLI == "" {
+			resolved.Language.CLI = cliLanguage
+		}
+		if resolved.Language.Agent == "" {
+			resolved.Language.Agent = "en"
+		}
 		delete(pending, PendingLanguage)
+		return nil
+	}
+
+	// --lang is the CLI language only: it never edits the content language of an
+	// existing project. A new project needs a content default, so it falls back to
+	// the CLI language when no content language has been recorded yet.
+	if request.LangSet {
+		resolved.Language.CLI = cliLanguage
+		if resolved.Language.Agent == "" {
+			resolved.Language.Agent = "en"
+		}
+		if resolved.Language.User == "" {
+			resolved.Language.User = cliLanguage
+			delete(pending, PendingLanguage)
+		}
 		return nil
 	}
 

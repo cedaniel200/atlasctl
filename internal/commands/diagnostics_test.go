@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -386,6 +387,54 @@ func TestDoctorRecommendsTheNextAction(t *testing.T) {
 		}
 		if report.NextAction != "none" {
 			t.Errorf("next action = %q, want none", report.NextAction)
+		}
+	})
+}
+
+func TestDoctorRecommendsApplyOnDrift(t *testing.T) {
+	t.Run("complete setup", func(t *testing.T) {
+		project := t.TempDir()
+		writeProjectFile(t, project, "go.mod", "module example\n")
+		req := request(t, project, setup.Answers{
+			Host: "opencode", Name: "demo", Description: "Demo", Domain: "Testing", BasePackage: "N/A",
+			Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+		})
+		req.LangSet = true
+		req.CLILanguage = "en"
+		if _, err := Create(req); err != nil {
+			t.Fatalf("Create() error = %v", err)
+		}
+		writeProjectFile(t, project, "AGENTS.md", "edited by the adopter\n")
+
+		report, err := Doctor(DoctorRequest{Project: project, Getenv: emptyEnv})
+		if err != nil {
+			t.Fatalf("Doctor() error = %v", err)
+		}
+		if report.NextAction != "apply" {
+			t.Errorf("next action = %q, want apply on drift", report.NextAction)
+		}
+		if !slices.Contains(report.Drift, "AGENTS.md") {
+			t.Errorf("drift = %v, want AGENTS.md", report.Drift)
+		}
+	})
+
+	t.Run("pending setup", func(t *testing.T) {
+		project := t.TempDir()
+		writeProjectFile(t, project, "go.mod", "module example\n")
+		if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
+			t.Fatalf("Create() error = %v", err)
+		}
+		writeProjectFile(t, project, "AGENTS.md", "edited by the adopter\n")
+
+		report, err := Doctor(DoctorRequest{Project: project, Getenv: emptyEnv})
+		if err != nil {
+			t.Fatalf("Doctor() error = %v", err)
+		}
+		if report.Setup.Complete {
+			t.Fatal("setup is complete, want pending")
+		}
+		if report.NextAction != "apply" {
+			t.Errorf("next action = %q, want apply before configure on drift", report.NextAction)
 		}
 	})
 }

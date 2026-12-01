@@ -99,6 +99,11 @@ func Create(request Request) (Result, error) {
 // already adopted project is reported, not failed: the human can use configure
 // or apply.
 func Adopt(request Request) (Result, error) {
+	lock, err := acquireProjectLock(request.Project)
+	if err != nil {
+		return Result{}, err
+	}
+	defer releaseProjectLock(lock)
 	existing, err := loadState(filepath.Join(request.Project, ".atlas", "state.json"))
 	if err != nil {
 		return Result{}, err
@@ -111,12 +116,17 @@ func Adopt(request Request) (Result, error) {
 			AlreadyAdopted: true,
 		}, nil
 	}
-	return run(request, true)
+	return runLocked(request, true, lock != nil)
 }
 
 // Configure updates an adopted project without rewriting owned or override
 // content: it reuses the same pipeline, whose plan is idempotent.
 func Configure(request Request) (Result, error) {
+	lock, err := acquireProjectLock(request.Project)
+	if err != nil {
+		return Result{}, err
+	}
+	defer releaseProjectLock(lock)
 	existing, err := loadState(filepath.Join(request.Project, ".atlas", "state.json"))
 	if err != nil {
 		return Result{}, err
@@ -124,7 +134,7 @@ func Configure(request Request) (Result, error) {
 	if existing == nil {
 		return Result{}, ErrNotConfigured
 	}
-	return run(request, false)
+	return runLocked(request, false, lock != nil)
 }
 
 // Apply updates an adopted project with the existing state and manifest. It
@@ -133,6 +143,11 @@ func Apply(request ApplyRequest) (Result, error) {
 	if request.Project == "" {
 		return Result{}, errors.New("commands: project root is required")
 	}
+	lock, err := acquireProjectLock(request.Project)
+	if err != nil {
+		return Result{}, err
+	}
+	defer releaseProjectLock(lock)
 	existing, manifest, err := loadExisting(request.Project)
 	if err != nil {
 		return Result{}, err
@@ -166,13 +181,22 @@ func Apply(request ApplyRequest) (Result, error) {
 	if len(bundles) == 0 && request.Preset == "" {
 		bundles = []string{setup.DefaultBundle}
 	}
-	return deploy(request.Project, request.Snapshot, existing, manifest, st, strategy, bundles, request.Preset, request.Prune, request.DryRun, seedOptions{})
+	return deploy(request.Project, request.Snapshot, existing, manifest, st, strategy, bundles, request.Preset, request.Prune, request.DryRun, seedOptions{}, lock != nil)
 }
 
 func run(request Request, seedOwned bool) (Result, error) {
 	if request.Project == "" {
 		return Result{}, errors.New("commands: project root is required")
 	}
+	lock, err := acquireProjectLock(request.Project)
+	if err != nil {
+		return Result{}, err
+	}
+	defer releaseProjectLock(lock)
+	return runLocked(request, seedOwned, lock != nil)
+}
+
+func runLocked(request Request, seedOwned, lockHeld bool) (Result, error) {
 	existing, manifest, err := loadExisting(request.Project)
 	if err != nil {
 		return Result{}, err
@@ -194,11 +218,11 @@ func run(request Request, seedOwned bool) (Result, error) {
 	}
 	seed := seedOptions{ProjectContext: seedOwned}
 	seed.Profile = request.Answers.Profile == ""
-	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false, seed)
+	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false, seed, lockHeld)
 }
 
-func deploy(project, snapshotPath string, existing *state.State, manifest *state.Manifest, st state.State, strategy host.Strategy, bundles []string, preset string, prune, dryRun bool, seed seedOptions) (result Result, err error) {
-	if err := ensureWritableVersion(existing); err != nil {
+func deploy(project, snapshotPath string, existing *state.State, manifest *state.Manifest, st state.State, strategy host.Strategy, bundles []string, preset string, prune, dryRun bool, seed seedOptions, lockHeld bool) (result Result, err error) {
+	if err := ensureWritableVersion(existing, manifest); err != nil {
 		return Result{}, err
 	}
 	if st.Architecture.Stance == "" {
@@ -221,11 +245,13 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
-	lock, err := projectlock.Acquire(project)
-	if err != nil {
-		return Result{}, err
+	if !lockHeld {
+		lock, err := projectlock.Acquire(project)
+		if err != nil {
+			return Result{}, err
+		}
+		defer func() { _ = lock.Release() }()
 	}
-	defer func() { _ = lock.Release() }()
 	stacksForSeed := st.Stacks
 	if len(stacksForSeed) == 0 && st.Profile != "" {
 		stacksForSeed = state.Stacks{{ID: st.Profile, Profile: st.Profile, Paths: []string{"."}}}
@@ -433,6 +459,25 @@ func preview(planned *plan.Plan) *apply.Report {
 		}
 	}
 	return report
+}
+
+func acquireProjectLock(project string) (*projectlock.Lock, error) {
+	if project == "" {
+		return nil, errors.New("commands: project root is required")
+	}
+	if _, err := os.Stat(filepath.Join(project, ".atlas")); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return projectlock.Acquire(project)
+}
+
+func releaseProjectLock(lock *projectlock.Lock) {
+	if lock != nil {
+		_ = lock.Release()
+	}
 }
 
 func loadExisting(project string) (*state.State, *state.Manifest, error) {
