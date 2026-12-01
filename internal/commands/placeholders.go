@@ -209,14 +209,19 @@ func settleStackPending(project string, st *state.State) {
 // ownedContent extracts the project-context template from the snapshot. It is
 // seeded only when seed is true; otherwise the plan only preserves an existing
 // owned entry and never claims an untracked file.
-func ownedContent(project string, snapshot *content.Snapshot, seed bool) ([]plan.Owned, string) {
+func ownedContent(project string, snapshot *content.Snapshot, docsRoot string, seed bool) ([]plan.Owned, string) {
+	docsRoot = strings.TrimSuffix(strings.TrimSpace(docsRoot), "/")
+	if docsRoot == "" {
+		return nil, ""
+	}
+	target := docsRoot + "/project-context.md"
 	for _, bundle := range snapshot.Bundles() {
-		file, ok := snapshot.Read(bundle.ID, projectContextPath)
+		file, ok := snapshot.Read(bundle.ID, target)
 		if !ok {
 			continue
 		}
 		existing := false
-		if _, err := os.Stat(filepath.Join(project, filepath.FromSlash(projectContextPath))); err == nil {
+		if _, err := os.Stat(filepath.Join(project, filepath.FromSlash(target))); err == nil {
 			existing = true
 		}
 		status := ""
@@ -227,7 +232,7 @@ func ownedContent(project string, snapshot *content.Snapshot, seed bool) ([]plan
 			}
 		}
 		return []plan.Owned{{
-			Path: projectContextPath, Bundle: file.Bundle, Origin: "core",
+			Path: target, Bundle: file.Bundle, Origin: "core",
 			Data: file.Data, Seed: seed,
 		}}, status
 	}

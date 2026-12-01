@@ -302,13 +302,15 @@ func TestNoNetworkDependencies(t *testing.T) {
 }
 
 func TestProjectRootFootprint(t *testing.T) {
-	snapshot := t.TempDir()
-	writeGuaranteeSnapshot(t, snapshot)
 	project := t.TempDir()
+	writeFile(t, project, ".atlas/profiles/engine.yaml", completeProfile)
 	createRequest := commands.Request{
-		Project:     project,
-		Answers:     setup.Answers{Host: "opencode", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"}},
-		Snapshot:    snapshot,
+		Project: project,
+		Answers: setup.Answers{
+			Host: "opencode", Name: "demo", Description: "Demo project", Domain: "Testing",
+			BasePackage: "N/A", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+			Profile: "engine",
+		},
 		Getenv:      func(string) string { return "" },
 		Catalog:     i18n.New(i18n.English),
 		CLILanguage: "en",
@@ -319,7 +321,7 @@ func TestProjectRootFootprint(t *testing.T) {
 	}
 	writeFile(t, project, "docs/guide.md", "# Guide\n")
 	writeFile(t, project, "openspec/config.yaml", "schema: v1\n")
-	if _, err := commands.Apply(commands.ApplyRequest{Project: project, Snapshot: snapshot}); err != nil {
+	if _, err := commands.Apply(commands.ApplyRequest{Project: project}); err != nil {
 		t.Fatalf("footprint setup failed: Apply() error = %v", err)
 	}
 

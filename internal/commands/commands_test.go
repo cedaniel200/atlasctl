@@ -62,13 +62,13 @@ func request(t *testing.T, project string, answers setup.Answers) Request {
 
 func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 	project := t.TempDir()
-	result, err := Create(request(t, project, setup.Answers{}))
+	result, err := Create(request(t, project, setup.Answers{Host: "opencode"}))
 	if err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 
 	wantPending := []string{
-		setup.PendingHost, setup.PendingStack, setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles,
+		setup.PendingStack, setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles,
 		setup.PendingDescription, setup.PendingDomain, setup.PendingPackage,
 	}
 	if !reflect.DeepEqual(result.Pending, wantPending) {
@@ -88,8 +88,8 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 	if written.Name != filepath.Base(project) || written.Description != "" || written.Domain != "" || written.BasePackage != "" {
 		t.Errorf("identity = %q/%q/%q/%q, want name and pending values", written.Name, written.Description, written.Domain, written.BasePackage)
 	}
-	if written.Host.ID != "" {
-		t.Errorf("host = %q, want empty", written.Host.ID)
+	if written.Host.ID != "opencode" {
+		t.Errorf("host = %q, want opencode", written.Host.ID)
 	}
 	if written.Profile != setup.FallbackProfile {
 		t.Errorf("profile = %q, want the pending fallback", written.Profile)
