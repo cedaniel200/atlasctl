@@ -14,6 +14,10 @@
 **do-not-touch** rules. If the architecture section is missing or empty, stop and ask for it before
 designing anything.
 
+**Missing data:** write the change package with what is determinable; put the questions inside it,
+classified by what they block, never in place of it. Asking without delivering the package is an
+incomplete analysis.
+
 ---
 
 ## OpenSpec commands
