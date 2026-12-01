@@ -15,13 +15,12 @@ import (
 )
 
 func runCheck(options options, env Env, catalog i18n.Catalog) int {
-	if len(options.args) > 0 {
-		return reportUsageError(catalog, env.Stderr, &usageError{
-			id: MsgUnknownFlag, args: map[string]string{"flag": options.args[0]},
-		})
+	snapshot, usageErr := parseCheckArgs(options.args)
+	if usageErr != nil {
+		return reportUsageError(catalog, env.Stderr, usageErr)
 	}
 
-	report, err := commands.Check(commands.CheckRequest{Project: env.Project})
+	report, err := commands.Check(commands.CheckRequest{Project: env.Project, Snapshot: snapshot})
 	if err != nil {
 		if errors.Is(err, commands.ErrNotConfigured) {
 			fmt.Fprintln(env.Stderr, catalog.T(MsgCheckNotConfigured, nil))
@@ -81,6 +80,24 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 		"count": strconv.Itoa(report.Recommendations),
 	}))
 	return ExitFindings
+}
+
+func parseCheckArgs(args []string) (string, *usageError) {
+	var snapshot string
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		switch {
+		case matchesFlag(arg, "--snapshot"):
+			value, next, err := flagValue(args, index, "--snapshot")
+			if err != nil {
+				return "", err
+			}
+			snapshot, index = value, next
+		default:
+			return "", &usageError{id: MsgUnknownFlag, args: map[string]string{"flag": arg}}
+		}
+	}
+	return snapshot, nil
 }
 
 func lockLine(catalog i18n.Catalog, lock projectlock.Status) string {

@@ -14,6 +14,33 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
+func TestCheckAcceptsSnapshotViaCLI(t *testing.T) {
+	snapshot := t.TempDir()
+	writeCLIFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
+	writeCLIFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\nLanguage: {{LANGUAGE_USER}}\n")
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	if _, errOut, code := runProject(t, project,
+		"create", "--snapshot", snapshot, "--host", "opencode", "--name", "demo",
+		"--description", "Demo", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev", "--content-lang", "en",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	writeCLIFile(t, project, "AGENTS.md", "adopted edit\n")
+	if _, errOut, code := runProject(t, project, "override", "AGENTS.md"); code != ExitOK {
+		t.Fatalf("override exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+
+	out, errOut, code := runProject(t, project, "--lang", "en", "check", "--snapshot", snapshot)
+	if code != ExitOK {
+		t.Fatalf("check exit code = %d, want %d: %s / %s", code, ExitOK, out, errOut)
+	}
+	if strings.Contains(out, "override AGENTS.md") {
+		t.Errorf("check output = %q, want no stale override with the same snapshot", out)
+	}
+}
+
 func TestCheckWithoutStateViaCLI(t *testing.T) {
 	project := t.TempDir()
 	_, errOut, code := runProject(t, project, "--lang", "es", "check")
