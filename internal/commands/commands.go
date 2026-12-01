@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/cedaniel200/atlasctl/internal/apply"
@@ -251,8 +252,12 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	selection.Snapshot, err = relocateDocs(selection.Snapshot, st.Layout.Docs)
+	if err != nil {
+		return Result{}, err
+	}
 	settleStackPending(project, &st)
-	owned, projectContext := ownedContent(project, selection.Snapshot, seed.ProjectContext)
+	owned, projectContext := ownedContent(project, selection.Snapshot, st.Layout.Docs, seed.ProjectContext)
 	owned = append(owned, seededProfiles...)
 
 	var artifacts []plan.Generated
@@ -279,6 +284,9 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	}
 	transition := host.Transition(previous, strategy)
 	allowed := append([]string(nil), contentRoutes...)
+	if docsRoot := strings.TrimSuffix(st.Layout.Docs, "/"); docsRoot != "" {
+		allowed = append(allowed, docsRoot+"/harness", docsRoot+"/project-context.md")
+	}
 	allowed = append(allowed, transition.Allowed...)
 
 	var existingManifest *state.Manifest
