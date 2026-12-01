@@ -30,6 +30,10 @@ import (
 // with -ldflags -X at release time; the default keeps local builds usable.
 var EngineVersion = "0.6.0"
 
+// saveStateFile is a seam for tests that need to exercise a failed write. The
+// production path is state.Save.
+var saveStateFile = state.Save
+
 // ErrNotConfigured reports a command that needs an adopted project.
 var ErrNotConfigured = errors.New("commands: project is not configured; run create or adopt first")
 
@@ -144,7 +148,7 @@ func Configure(request Request) (Result, error) {
 		if existing.Language.Agent == "" {
 			existing.Language.Agent = "en"
 		}
-		if err := state.Save(filepath.Join(request.Project, ".atlas", "state.json"), existing); err != nil {
+		if err := saveStateFile(filepath.Join(request.Project, ".atlas", "state.json"), existing); err != nil {
 			return Result{}, err
 		}
 		return Result{
@@ -393,6 +397,19 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	if !skipManifestWrite {
+		// The manifest is written before the state. If a later step fails, restore
+		// the previous manifest so seeded owned entries do not outlive the cleanup
+		// of their files.
+		defer func() {
+			if err == nil {
+				return
+			}
+			if restoreErr := restoreManifest(project, existingManifest); restoreErr != nil {
+				err = fmt.Errorf("%w; restoring the manifest also failed: %v", err, restoreErr)
+			}
+		}()
+	}
 
 	hookReport, err := hooks.Install(project)
 	if err != nil {
@@ -412,7 +429,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		return Result{}, err
 	}
 	statePath := filepath.Join(project, ".atlas", "state.json")
-	if err := state.Save(statePath, &st); err != nil {
+	if err := saveStateFile(statePath, &st); err != nil {
 		return Result{}, err
 	}
 
@@ -484,6 +501,13 @@ func preview(planned *plan.Plan) *apply.Report {
 		}
 	}
 	return report
+}
+
+func restoreManifest(project string, existing *state.Manifest) error {
+	if existing == nil {
+		return fsutil.RemoveProjectFile(project, ".atlas/manifest.json")
+	}
+	return state.SaveManifest(filepath.Join(project, ".atlas", "manifest.json"), existing)
 }
 
 func acquireProjectLock(project string) (*projectlock.Lock, error) {
