@@ -658,3 +658,87 @@ func TestCreateTreatsBlankIdentityAsPendingViaCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateWithToolFlagsViaCLI(t *testing.T) {
+	project := t.TempDir()
+	_, errOut, code := runProject(t, project,
+		"create", "--host", "opencode",
+		"--tool", "TOOL-MEMORY=engram",
+		"--tool", "TOOL-LIBS-RESEARCH=context7",
+	)
+	if code != ExitOK {
+		t.Fatalf("exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	written := cliState(t, project)
+	if written.Tools.Memory != "engram" || written.Tools.LibsResearch != "context7" {
+		t.Errorf("tools = %+v, want engram and context7", written.Tools)
+	}
+}
+
+func TestConfigureClearsToolViaCLI(t *testing.T) {
+	project := t.TempDir()
+	if _, errOut, code := runProject(t, project,
+		"create", "--host", "opencode",
+		"--tool", "TOOL-MEMORY=engram",
+		"--tool", "TOOL-LIBS-RESEARCH=context7",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	_, errOut, code := runProject(t, project, "--lang", "en", "configure", "--tool", "TOOL-MEMORY=")
+	if code != ExitOK {
+		t.Fatalf("configure exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	written := cliState(t, project)
+	if written.Tools.Memory != "" || written.Tools.LibsResearch != "context7" {
+		t.Errorf("tools = %+v, want memory cleared and libs-research kept", written.Tools)
+	}
+}
+
+func TestToolFlagUsageErrorsViaCLI(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		text string
+	}{
+		{
+			name: "unknown slot",
+			args: []string{"create", "--host", "opencode", "--tool", "TOOL-NOPE=x"},
+			text: "TOOL-MEMORY",
+		},
+		{
+			name: "missing equals",
+			args: []string{"create", "--host", "opencode", "--tool", "memory"},
+			text: "--tool",
+		},
+		{
+			name: "empty slot",
+			args: []string{"create", "--host", "opencode", "--tool", "=engram"},
+			text: "--tool",
+		},
+		{
+			name: "invalid value",
+			args: []string{"create", "--host", "opencode", "--tool", "TOOL-MEMORY={{x}}"},
+			text: "TOOL-MEMORY",
+		},
+		{
+			name: "missing value",
+			args: []string{"create", "--host", "opencode", "--tool"},
+			text: "--tool",
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			project := t.TempDir()
+			_, errOut, code := runProject(t, project, testCase.args...)
+			if code != ExitUsage {
+				t.Errorf("exit code = %d, want %d", code, ExitUsage)
+			}
+			if !strings.Contains(errOut, testCase.text) {
+				t.Errorf("stderr = %q, want %q", errOut, testCase.text)
+			}
+			if _, err := os.Stat(filepath.Join(project, ".atlas")); !os.IsNotExist(err) {
+				t.Errorf(".atlas was created on a usage error: %v", err)
+			}
+		})
+	}
+}

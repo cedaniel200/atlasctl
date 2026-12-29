@@ -511,3 +511,85 @@ func TestResolveProfileFlagRejectsMultipleStacks(t *testing.T) {
 		t.Fatalf("Resolve() error = %v, want the single-stack profile error", err)
 	}
 }
+
+func existingStateWithTools() *state.State {
+	return &state.State{
+		SchemaVersion: state.SchemaVersion,
+		Name:          "demo",
+		Description:   "Demo project",
+		Domain:        "Testing",
+		BasePackage:   "N/A",
+		Host:          state.Host{ID: "opencode", Source: "flag"},
+		Language:      state.Language{CLI: "en", User: "en", Agent: "en"},
+		Layout:        state.Layout{Docs: "docs"},
+		Bundles:       []string{"dev"},
+		Profile:       "go",
+		Stacks:        state.Stacks{{ID: "go", Profile: "go", Paths: []string{"."}}},
+		SpecEngine:    state.SpecEngine{ID: "none"},
+		Setup:         state.Setup{Pending: []string{}},
+		Tools:         state.Tools{LibsResearch: "old", Memory: "engram"},
+	}
+}
+
+func TestResolveAppliesToolSlotsAndKeepsUnmentionedOnes(t *testing.T) {
+	result, err := Resolve(Request{
+		Project:  t.TempDir(),
+		Existing: existingStateWithTools(),
+		Answers: Answers{
+			Tools: map[string]string{
+				state.SlotMemory:  "new",
+				state.SlotBrowser: "playwright",
+			},
+		},
+		Getenv:      emptyEnv,
+		CLILanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	tools := result.State.Tools
+	if tools.LibsResearch != "old" || tools.Memory != "new" || tools.Browser != "playwright" || tools.Issues != "" {
+		t.Errorf("tools = %+v, want old libs-research, new memory, playwright browser", tools)
+	}
+}
+
+func TestResolveLeavesExistingToolsWhenAnswersHaveNoTools(t *testing.T) {
+	result, err := Resolve(Request{
+		Project:     t.TempDir(),
+		Existing:    existingStateWithTools(),
+		Answers:     Answers{},
+		Getenv:      emptyEnv,
+		CLILanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	want := state.Tools{LibsResearch: "old", Memory: "engram"}
+	if result.State.Tools != want {
+		t.Errorf("tools = %+v, want %+v", result.State.Tools, want)
+	}
+}
+
+func TestResolveRejectsInvalidToolSlot(t *testing.T) {
+	cases := []struct {
+		name  string
+		tools map[string]string
+	}{
+		{"unknown slot", map[string]string{"TOOL-NOPE": "x"}},
+		{"invalid value", map[string]string{state.SlotMemory: "{{x}}"}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			_, err := Resolve(Request{
+				Project:     t.TempDir(),
+				Existing:    existingStateWithTools(),
+				Answers:     Answers{Tools: testCase.tools},
+				Getenv:      emptyEnv,
+				CLILanguage: "en",
+			})
+			if err == nil {
+				t.Fatal("Resolve() error = nil, want a tool validation error")
+			}
+		})
+	}
+}

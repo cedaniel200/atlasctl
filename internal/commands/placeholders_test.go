@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -219,6 +220,56 @@ commands:
 	}
 	if got := readProjectFile(t, project, "docs/note.md"); got != "{{KEEP_ME}}\n" {
 		t.Errorf("owned content = %q, want it untouched", got)
+	}
+}
+
+func TestPlaceholderContextFillsToolSlots(t *testing.T) {
+	st := state.State{Tools: state.Tools{LibsResearch: "context7"}}
+	context, err := placeholderContext(t.TempDir(), nil, st)
+	if err != nil {
+		t.Fatalf("placeholderContext() error = %v", err)
+	}
+	want := map[string]string{
+		state.SlotLibsResearch: "context7",
+		state.SlotMemory:       "",
+		state.SlotBrowser:      "",
+		state.SlotIssues:       "",
+	}
+	if !reflect.DeepEqual(context.Tools, want) {
+		t.Errorf("Tools = %v, want %v", context.Tools, want)
+	}
+}
+
+func TestApplyRendersDeclaredToolsInPermissionsAndPlaceholders(t *testing.T) {
+	snapshot := t.TempDir()
+	writeProjectFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[],"roles":"roles"}`)
+	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\nResearch with {{TOOL-LIBS-RESEARCH}}.\nMemory: {{TOOL-MEMORY}}.\n")
+	writeProjectFile(t, snapshot, "dev/roles/analyst.md", "# analyst\n\n> Guide analysis.\n\nBody.\n")
+
+	project := t.TempDir()
+	st := resolvedState()
+	st.Tools = state.Tools{LibsResearch: "context7"}
+	writeStateValue(t, project, st)
+	if _, err := Apply(ApplyRequest{Project: project, Snapshot: snapshot}); err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+
+	agents := readProjectFile(t, project, "AGENTS.md")
+	for _, want := range []string{"Research with context7.", "Memory: none configured."} {
+		if !strings.Contains(agents, want) {
+			t.Errorf("AGENTS.md = %q, want %q", agents, want)
+		}
+	}
+	if strings.Contains(agents, "{{") {
+		t.Errorf("AGENTS.md has unresolved placeholders: %q", agents)
+	}
+
+	adapter := readProjectFile(t, project, ".opencode/agents/analyst.md")
+	wantFrontmatter := "---\ndescription: Guide analysis.\nmode: all\npermissions:\n" +
+		"  - action: \"context7_*\"\n    resource: \"*\"\n    effect: allow\n" +
+		"---\n\n# analyst\n"
+	if !strings.HasPrefix(adapter, wantFrontmatter) {
+		t.Errorf("analyst adapter = %q, want prefix %q", adapter, wantFrontmatter)
 	}
 }
 

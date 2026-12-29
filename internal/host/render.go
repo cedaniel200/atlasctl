@@ -90,7 +90,10 @@ func sourceFiles(input Input, pick func(content.Bundle) string) ([]sourceFile, e
 
 // renderAgents prepends the host frontmatter to the canonical role body. Role
 // files in the bundle carry only the body, never their own YAML frontmatter.
-func renderAgents(input Input, id string, caps Capabilities, frontmatter func(name, description string) string) ([]plan.Generated, error) {
+// Only hosts with a per-role MCP permission surface consume the tool values;
+// Claude Code, Cursor and Codex inherit host-wide MCP configuration and keep
+// their frontmatter unchanged.
+func renderAgents(input Input, id string, caps Capabilities, frontmatter func(name, description string, tools []string) string) ([]plan.Generated, error) {
 	if caps.AgentsDir == "" {
 		return nil, fmt.Errorf("host: %q declares no agents directory", id)
 	}
@@ -99,6 +102,7 @@ func renderAgents(input Input, id string, caps Capabilities, frontmatter func(na
 		return nil, err
 	}
 	optional := optionalRoles(input)
+	tools := input.ToolValues()
 
 	generated := make([]plan.Generated, 0, len(files))
 	for _, file := range files {
@@ -109,7 +113,7 @@ func renderAgents(input Input, id string, caps Capabilities, frontmatter func(na
 			for _, stack := range input.Stacks {
 				name := "engineer-" + stack.ID
 				description := describe(file.data, file.name) + " (" + stack.ID + ")"
-				data := append([]byte(frontmatter(name, description)), file.data...)
+				data := append([]byte(frontmatter(name, description, tools)), file.data...)
 				data = append(data, []byte(stackBlock(stack))...)
 				generated = append(generated, plan.Generated{
 					Path:   path.Join(caps.AgentsDir, name+".md"),
@@ -122,7 +126,7 @@ func renderAgents(input Input, id string, caps Capabilities, frontmatter func(na
 		}
 		if file.name == "engineer" && len(input.Stacks) == 1 {
 			stack := input.Stacks[0]
-			data := append([]byte(frontmatter(file.name, describe(file.data, file.name))), file.data...)
+			data := append([]byte(frontmatter(file.name, describe(file.data, file.name), tools)), file.data...)
 			data = append(data, []byte(stackBlock(stack))...)
 			generated = append(generated, plan.Generated{
 				Path:   path.Join(caps.AgentsDir, file.name+".md"),
@@ -132,7 +136,7 @@ func renderAgents(input Input, id string, caps Capabilities, frontmatter func(na
 			})
 			continue
 		}
-		data := append([]byte(frontmatter(file.name, describe(file.data, file.name))), file.data...)
+		data := append([]byte(frontmatter(file.name, describe(file.data, file.name), tools)), file.data...)
 		generated = append(generated, plan.Generated{
 			Path:   path.Join(caps.AgentsDir, file.name+".md"),
 			Bundle: file.bundle,

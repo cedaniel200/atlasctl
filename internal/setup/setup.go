@@ -39,6 +39,7 @@ type Answers struct {
 	Profile         string
 	Stacks          []StackAnswer
 	ContentLanguage string
+	Tools           map[string]string
 }
 
 // StackAnswer is one explicit --stack <id>=<path> declaration.
@@ -115,6 +116,9 @@ func Resolve(request Request) (Result, error) {
 		return Result{}, err
 	}
 	if err := resolveDecisions(request, &resolved, pending); err != nil {
+		return Result{}, err
+	}
+	if err := resolveTools(request, &resolved); err != nil {
 		return Result{}, err
 	}
 	bundles, preset, err := resolveBundles(request, &resolved, pending)
@@ -469,6 +473,25 @@ func hasStackPath(stacks state.Stacks, value string) bool {
 func validateStackID(id string) error {
 	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, "/\\") {
 		return fmt.Errorf("setup: invalid stack id %q", id)
+	}
+	return nil
+}
+
+// resolveTools applies the declared tool slots. An empty map leaves the
+// existing tools untouched, so configure without --tool keeps them.
+func resolveTools(request Request, resolved *state.State) error {
+	if len(request.Answers.Tools) == 0 {
+		return nil
+	}
+	slots := make([]string, 0, len(request.Answers.Tools))
+	for slot := range request.Answers.Tools {
+		slots = append(slots, slot)
+	}
+	sort.Strings(slots)
+	for _, slot := range slots {
+		if err := resolved.Tools.SetTool(slot, request.Answers.Tools[slot]); err != nil {
+			return fmt.Errorf("setup: %w", err)
+		}
 	}
 	return nil
 }

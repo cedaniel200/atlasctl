@@ -36,6 +36,7 @@ func sampleState(t *testing.T) *State {
 		Packs:          []string{},
 		OptionalAgents: []string{},
 		Architecture:   Architecture{Stance: "custom", Notes: "meta-workspace"},
+		Tools:          Tools{LibsResearch: "context7", Memory: "engram"},
 		Preferences:    map[string]string{"openspec": "ask"},
 	}
 }
@@ -116,6 +117,15 @@ func TestSaveWritesSchemaV2WithCanonicalEmptyCollections(t *testing.T) {
 	if _, ok := doc["preferences"].(map[string]any); !ok {
 		t.Errorf("preferences = %v, want an object", doc["preferences"])
 	}
+	tools, ok := doc["tools"].(map[string]any)
+	if !ok {
+		t.Fatalf("tools = %v, want an object", doc["tools"])
+	}
+	for _, key := range []string{"libs-research", "memory", "browser", "issues"} {
+		if value, present := tools[key]; !present || value != "" {
+			t.Errorf("tools.%s = %v (present %t), want an empty string", key, value, present)
+		}
+	}
 	layout, ok := doc["layout"].(map[string]any)
 	if !ok {
 		t.Fatalf("layout = %v, want an object", doc["layout"])
@@ -132,6 +142,121 @@ func TestSaveWritesSchemaV2WithCanonicalEmptyCollections(t *testing.T) {
 	}
 	if strings.Contains(string(raw), `"bundles": null`) {
 		t.Error("state contains a null collection")
+	}
+}
+
+func TestLoadV2WithoutToolsLeavesThemEmpty(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	data := `{"schema_version":2,"engine_version":"0.6.0","name":"legacy"}`
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if loaded.Tools != (Tools{}) {
+		t.Errorf("Tools = %+v, want all slots empty", loaded.Tools)
+	}
+}
+
+func TestToolsRejectUnknownSlotWithClosedList(t *testing.T) {
+	cases := []string{`{"search":"x"}`, `{"TOOL-SEARCH":"x"}`, `{"libs_research":"x"}`}
+	for _, raw := range cases {
+		t.Run(raw, func(t *testing.T) {
+			var tools Tools
+			err := json.Unmarshal([]byte(raw), &tools)
+			if err == nil {
+				t.Fatalf("UnmarshalJSON(%s) error = nil, want unknown slot", raw)
+			}
+			for _, slot := range ToolSlots {
+				if !strings.Contains(err.Error(), slot) {
+					t.Errorf("error = %q, want closed-list slot %q", err, slot)
+				}
+			}
+		})
+	}
+}
+
+func TestToolsRejectInvalidValues(t *testing.T) {
+	cases := map[string]string{
+		"newline":           `{"memory":"engram\nnext"}`,
+		"tab":               `{"memory":"engram\tnext"}`,
+		"placeholder open":  `{"memory":"{{TOOL}}"}`,
+		"placeholder close": `{"memory":"tool}}"}`,
+		"too long":          `{"memory":"` + strings.Repeat("a", 65) + `"}`,
+		"null":              `{"memory":null}`,
+		"number":            `{"memory":7}`,
+	}
+	for name, raw := range cases {
+		t.Run(name, func(t *testing.T) {
+			var tools Tools
+			if err := json.Unmarshal([]byte(raw), &tools); err == nil {
+				t.Errorf("UnmarshalJSON(%s) error = nil, want a validation error", raw)
+			}
+		})
+	}
+}
+
+func TestToolsTrimValuesAndAcceptStateAndCanonicalKeys(t *testing.T) {
+	var tools Tools
+	if err := json.Unmarshal([]byte(`{"memory":"  engram  ","TOOL-BROWSER":"playwright"}`), &tools); err != nil {
+		t.Fatalf("UnmarshalJSON() error = %v", err)
+	}
+	if tools.Memory != "engram" || tools.Browser != "playwright" {
+		t.Errorf("Tools = %+v, want trimmed memory and browser", tools)
+	}
+}
+
+func TestParseToolSlotAcceptsCanonicalAndStateKeys(t *testing.T) {
+	cases := map[string]string{
+		"TOOL-LIBS-RESEARCH": SlotLibsResearch,
+		"tool-memory":        SlotMemory,
+		"memory":             SlotMemory,
+		"Browser":            SlotBrowser,
+		"libs-research":      SlotLibsResearch,
+		"issues":             SlotIssues,
+	}
+	for input, want := range cases {
+		got, err := ParseToolSlot(input)
+		if err != nil {
+			t.Errorf("ParseToolSlot(%q) error = %v", input, err)
+			continue
+		}
+		if got != want {
+			t.Errorf("ParseToolSlot(%q) = %q, want %q", input, got, want)
+		}
+	}
+	_, err := ParseToolSlot("nope")
+	if err == nil {
+		t.Fatal("ParseToolSlot(nope) error = nil, want an error")
+	}
+	for _, slot := range ToolSlots {
+		if !strings.Contains(err.Error(), slot) {
+			t.Errorf("ParseToolSlot error = %q, want closed-list slot %q", err, slot)
+		}
+	}
+}
+
+func TestToolsSetToolValidatesAndClears(t *testing.T) {
+	var tools Tools
+	if err := tools.SetTool(SlotMemory, "  engram  "); err != nil {
+		t.Fatalf("SetTool() error = %v", err)
+	}
+	if tools.Memory != "engram" {
+		t.Errorf("Memory = %q, want engram", tools.Memory)
+	}
+	if err := tools.SetTool("memory", ""); err != nil {
+		t.Fatalf("SetTool(clear) error = %v", err)
+	}
+	if tools.Memory != "" {
+		t.Errorf("Memory = %q, want cleared", tools.Memory)
+	}
+	if err := tools.SetTool("nope", "x"); err == nil {
+		t.Error("SetTool(unknown) error = nil, want an error")
+	}
+	if err := tools.SetTool(SlotBrowser, "{{x}}"); err == nil {
+		t.Error("SetTool(placeholder) error = nil, want an error")
 	}
 }
 

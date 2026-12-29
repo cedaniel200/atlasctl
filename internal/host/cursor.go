@@ -45,7 +45,9 @@ func (cursor) ConfigFiles() []string { return configFiles(cursorCapabilities) }
 func (cursor) LegacyDirs() []string { return nil }
 
 // cursorFrontmatter is the frontmatter Cursor reads for a subagent: the host
-// inherits its model, so there is no per-role model.
-func cursorFrontmatter(name, description string) string {
+// inherits its model, so there is no per-role model. Cursor also has no
+// per-role MCP permission surface in this harness, so declared tools do not
+// alter the frontmatter.
+func cursorFrontmatter(name, description string, _ []string) string {
 	return fmt.Sprintf("---\nname: %s\ndescription: %s\nmodel: inherit\n---\n\n", name, description)
 }

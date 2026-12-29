@@ -46,7 +46,9 @@ func (claude) ConfigFiles() []string { return configFiles(claudeCapabilities) }
 
 func (claude) LegacyDirs() []string { return nil }
 
-// claudeFrontmatter is the frontmatter Claude Code reads for a subagent.
-func claudeFrontmatter(name, description string) string {
+// claudeFrontmatter is the frontmatter Claude Code reads for a subagent. Claude
+// Code has no per-role MCP permission surface in this harness, so declared
+// tools do not alter the frontmatter.
+func claudeFrontmatter(name, description string, _ []string) string {
 	return fmt.Sprintf("---\nname: %s\ndescription: %s\n---\n\n", name, description)
 }

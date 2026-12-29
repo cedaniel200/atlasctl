@@ -8,6 +8,7 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/commands"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
 	"github.com/cedaniel200/atlasctl/internal/setup"
+	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
 func runSetup(options options, env Env, catalog i18n.Catalog) int {
@@ -202,6 +203,32 @@ func parseSetupArgs(args []string) (setup.Answers, string, *usageError) {
 				return answers, snapshot, &usageError{id: MsgInvalidStackFlag, args: map[string]string{"value": value}}
 			}
 			answers.Stacks = append(answers.Stacks, setup.StackAnswer{ID: strings.TrimSpace(id), Path: strings.TrimSpace(path)})
+			index = next
+		case matchesFlag(arg, "--tool"):
+			value, next, err := flagValue(args, index, "--tool")
+			if err != nil {
+				return answers, snapshot, err
+			}
+			slot, raw, ok := strings.Cut(value, "=")
+			if !ok || strings.TrimSpace(slot) == "" {
+				return answers, snapshot, &usageError{id: MsgInvalidToolFlag, args: map[string]string{"value": value}}
+			}
+			canonical, parseErr := state.ParseToolSlot(slot)
+			if parseErr != nil {
+				return answers, snapshot, &usageError{id: MsgUnknownToolSlot, args: map[string]string{
+					"slot": strings.TrimSpace(slot), "slots": strings.Join(state.ToolSlots, ", "),
+				}}
+			}
+			cleaned, cleanErr := state.CleanToolValue(raw)
+			if cleanErr != nil {
+				return answers, snapshot, &usageError{id: MsgInvalidToolValue, args: map[string]string{
+					"slot": canonical, "error": cleanErr.Error(),
+				}}
+			}
+			if answers.Tools == nil {
+				answers.Tools = map[string]string{}
+			}
+			answers.Tools[canonical] = cleaned
 			index = next
 		case matchesFlag(arg, "--snapshot"):
 			value, next, err := flagValue(args, index, "--snapshot")

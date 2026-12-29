@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/cedaniel200/atlasctl/internal/fsutil"
 )
@@ -93,6 +96,157 @@ func normalizeStacks(stacks []Stack) Stacks {
 	return out
 }
 
+// Tool slot identifiers. Content refers to tools through these closed slots and
+// never names a concrete tool.
+const (
+	SlotLibsResearch = "TOOL-LIBS-RESEARCH"
+	SlotMemory       = "TOOL-MEMORY"
+	SlotBrowser      = "TOOL-BROWSER"
+	SlotIssues       = "TOOL-ISSUES"
+)
+
+// ToolSlots is the closed list of slot identifiers in canonical order.
+var ToolSlots = []string{SlotLibsResearch, SlotMemory, SlotBrowser, SlotIssues}
+
+const maxToolValueLength = 64
+
+// Tools declares which tool fills each slot. An empty value keeps the slot in
+// its fallback form.
+type Tools struct {
+	LibsResearch string `json:"libs-research"`
+	Memory       string `json:"memory"`
+	Browser      string `json:"browser"`
+	Issues       string `json:"issues"`
+}
+
+// ParseToolSlot maps a flag name to its canonical slot identifier. It accepts
+// the canonical identifier case-insensitively and the state key (memory,
+// libs-research, browser, issues), also case-insensitively.
+func ParseToolSlot(name string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "tool-libs-research", "libs-research":
+		return SlotLibsResearch, nil
+	case "tool-memory", "memory":
+		return SlotMemory, nil
+	case "tool-browser", "browser":
+		return SlotBrowser, nil
+	case "tool-issues", "issues":
+		return SlotIssues, nil
+	default:
+		return "", fmt.Errorf("state: unknown tool slot %q; closed list: %s", strings.TrimSpace(name), strings.Join(ToolSlots, ", "))
+	}
+}
+
+// CleanToolValue trims whitespace and validates a tool value. Control
+// characters, placeholder markers and values longer than 64 characters are
+// rejected.
+func CleanToolValue(value string) (string, error) {
+	for _, character := range value {
+		if unicode.IsControl(character) {
+			return "", fmt.Errorf("value contains control characters")
+		}
+	}
+	if strings.Contains(value, "{{") || strings.Contains(value, "}}") {
+		return "", fmt.Errorf("value contains placeholder markers")
+	}
+	trimmed := strings.TrimSpace(value)
+	if utf8.RuneCountInString(trimmed) > maxToolValueLength {
+		return "", fmt.Errorf("value exceeds %d characters", maxToolValueLength)
+	}
+	return trimmed, nil
+}
+
+// SetTool assigns a value to a slot named by canonical identifier or state key.
+// An empty value clears the slot.
+func (t *Tools) SetTool(name, value string) error {
+	slot, err := ParseToolSlot(name)
+	if err != nil {
+		return err
+	}
+	cleaned, err := CleanToolValue(value)
+	if err != nil {
+		return fmt.Errorf("state: tool slot %s: %w", slot, err)
+	}
+	t.set(slot, cleaned)
+	return nil
+}
+
+// SlotValues returns every slot mapped to its declared value.
+func (t Tools) SlotValues() map[string]string {
+	return map[string]string{
+		SlotLibsResearch: t.LibsResearch,
+		SlotMemory:       t.Memory,
+		SlotBrowser:      t.Browser,
+		SlotIssues:       t.Issues,
+	}
+}
+
+func (t *Tools) set(slot, value string) {
+	switch slot {
+	case SlotLibsResearch:
+		t.LibsResearch = value
+	case SlotMemory:
+		t.Memory = value
+	case SlotBrowser:
+		t.Browser = value
+	case SlotIssues:
+		t.Issues = value
+	}
+}
+
+// UnmarshalJSON enforces the closed tool slot list and validates each value so
+// a hand-edited state cannot smuggle unknown slots or placeholder markers in.
+func (t *Tools) UnmarshalJSON(data []byte) error {
+	*t = Tools{}
+	if len(data) == 0 || string(data) == "null" {
+		return nil
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return fmt.Errorf("state: tools: %w", err)
+	}
+	keys := make([]string, 0, len(raw))
+	for key := range raw {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		slot, ok := storageSlot(key)
+		if !ok {
+			return fmt.Errorf("state: unknown tool slot %q; closed list: %s", key, strings.Join(ToolSlots, ", "))
+		}
+		var decoded any
+		if err := json.Unmarshal(raw[key], &decoded); err != nil {
+			return fmt.Errorf("state: tool slot %s: expected a string", slot)
+		}
+		value, ok := decoded.(string)
+		if !ok {
+			return fmt.Errorf("state: tool slot %s: expected a string", slot)
+		}
+		cleaned, err := CleanToolValue(value)
+		if err != nil {
+			return fmt.Errorf("state: tool slot %s: %w", slot, err)
+		}
+		t.set(slot, cleaned)
+	}
+	return nil
+}
+
+func storageSlot(key string) (string, bool) {
+	switch key {
+	case "libs-research", SlotLibsResearch:
+		return SlotLibsResearch, true
+	case "memory", SlotMemory:
+		return SlotMemory, true
+	case "browser", SlotBrowser:
+		return SlotBrowser, true
+	case "issues", SlotIssues:
+		return SlotIssues, true
+	default:
+		return "", false
+	}
+}
+
 // State is the project state stored in .atlas/state.json.
 type State struct {
 	SchemaVersion  int               `json:"schema_version"`
@@ -115,6 +269,7 @@ type State struct {
 	Packs          []string          `json:"packs"`
 	OptionalAgents []string          `json:"optional_agents"`
 	Architecture   Architecture      `json:"architecture"`
+	Tools          Tools             `json:"tools"`
 	Preferences    map[string]string `json:"preferences"`
 }
 
@@ -223,10 +378,19 @@ func (s *State) normalized() State {
 	out.Stacks = normalizeStacks(out.Stacks)
 	out.Packs = nonNil(out.Packs)
 	out.OptionalAgents = nonNil(out.OptionalAgents)
+	out.Tools = out.Tools.normalized()
 	if out.Preferences == nil {
 		out.Preferences = map[string]string{}
 	}
 	return out
+}
+
+func (t Tools) normalized() Tools {
+	t.LibsResearch = strings.TrimSpace(t.LibsResearch)
+	t.Memory = strings.TrimSpace(t.Memory)
+	t.Browser = strings.TrimSpace(t.Browser)
+	t.Issues = strings.TrimSpace(t.Issues)
+	return t
 }
 
 func nonNil(values []string) []string {

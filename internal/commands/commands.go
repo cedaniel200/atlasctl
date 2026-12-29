@@ -343,7 +343,13 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		if err != nil {
 			return Result{}, err
 		}
-		artifacts, err = strategy.Artifacts(host.Input{Snapshot: selection.Snapshot, Bundles: selection.IDs, OptionalAgents: st.OptionalAgents, Stacks: stackSpecs})
+		artifacts, err = strategy.Artifacts(host.Input{
+			Snapshot:       selection.Snapshot,
+			Bundles:        selection.IDs,
+			OptionalAgents: st.OptionalAgents,
+			Stacks:         stackSpecs,
+			Tools:          st.Tools.SlotValues(),
+		})
 		if err != nil {
 			return Result{}, err
 		}

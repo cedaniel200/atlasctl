@@ -127,3 +127,46 @@ func TestResolveWithoutMarkersReturnsSameBytes(t *testing.T) {
 		t.Errorf("Resolve() = %q, %v", output, err)
 	}
 }
+
+func TestResolveToolSlotsUsesDeclaredTools(t *testing.T) {
+	context := testContext()
+	context.Tools = map[string]string{
+		"TOOL-LIBS-RESEARCH": "  context7  ",
+		"TOOL-MEMORY":        "engram",
+		"TOOL-BROWSER":       "playwright",
+		"TOOL-ISSUES":        "github",
+	}
+	input := []byte("{{TOOL-LIBS-RESEARCH}}|{{TOOL-MEMORY}}|{{TOOL-BROWSER}}|{{TOOL-ISSUES}}")
+	output, err := Resolve(input, "AGENTS.md", context)
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	want := "context7|engram|playwright|github"
+	if string(output) != want {
+		t.Errorf("Resolve() = %q, want %q", output, want)
+	}
+}
+
+func TestResolveEmptyToolSlotsUseFallbacks(t *testing.T) {
+	context := testContext()
+	context.Tools = map[string]string{"TOOL-LIBS-RESEARCH": "   "}
+	input := []byte("{{TOOL-LIBS-RESEARCH}}|{{TOOL-MEMORY}}|{{TOOL-BROWSER}}|{{TOOL-ISSUES}}")
+	output, err := Resolve(input, "AGENTS.md", context)
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	want := "the official documentation|none configured|the available web sources|the project's issue tracker"
+	if string(output) != want {
+		t.Errorf("Resolve() = %q, want %q", output, want)
+	}
+}
+
+func TestResolveRejectsUnknownToolPlaceholder(t *testing.T) {
+	_, err := Resolve([]byte("{{TOOL-NOPE}}"), "AGENTS.md", testContext())
+	if err == nil {
+		t.Fatal("Resolve() error = nil, want unknown placeholder")
+	}
+	if !strings.Contains(err.Error(), "TOOL-NOPE") {
+		t.Errorf("error = %q, want the unknown token", err)
+	}
+}

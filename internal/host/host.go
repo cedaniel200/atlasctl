@@ -3,6 +3,9 @@
 package host
 
 import (
+	"sort"
+	"strings"
+
 	"github.com/cedaniel200/atlasctl/internal/content"
 	"github.com/cedaniel200/atlasctl/internal/plan"
 )
@@ -23,6 +26,27 @@ type Input struct {
 	Bundles        []string
 	OptionalAgents []string
 	Stacks         []Stack
+	Tools          map[string]string
+}
+
+// ToolValues returns the non-empty declared tool values sorted and
+// deduplicated, so host frontmatter is deterministic.
+func (input Input) ToolValues() []string {
+	seen := make(map[string]struct{}, len(input.Tools))
+	values := make([]string, 0, len(input.Tools))
+	for _, value := range input.Tools {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		values = append(values, value)
+	}
+	sort.Strings(values)
+	return values
 }
 
 // Stack is the deterministic data a per-stack adapter needs. It is built from
