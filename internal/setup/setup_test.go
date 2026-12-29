@@ -21,6 +21,13 @@ func makeDir(t *testing.T, project, name string) {
 	}
 }
 
+func writeSetupFile(t *testing.T, project, name, data string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(project, name), []byte(data), 0o644); err != nil {
+		t.Fatalf("WriteFile(%s) error = %v", name, err)
+	}
+}
+
 type scriptedPrompter struct {
 	t         *testing.T
 	answers   []string
@@ -50,7 +57,7 @@ func TestResolveLeavesAllQuestionsPendingWithoutAnswers(t *testing.T) {
 	}
 
 	want := []string{
-		PendingHost, PendingLanguage, PendingDocs, PendingDecisions, PendingBundles,
+		PendingHost, PendingStack, PendingLanguage, PendingDocs, PendingDecisions, PendingBundles,
 		PendingDescription, PendingDomain, PendingPackage,
 	}
 	if !reflect.DeepEqual(result.Pending, want) {
@@ -67,6 +74,15 @@ func TestResolveLeavesAllQuestionsPendingWithoutAnswers(t *testing.T) {
 	}
 	if result.State.Host.ID != "" {
 		t.Errorf("host = %q, want empty", result.State.Host.ID)
+	}
+	if result.State.Profile != FallbackProfile {
+		t.Errorf("profile = %q, want the pending fallback", result.State.Profile)
+	}
+	if !contains(result.Pending, PendingStack) {
+		t.Errorf("pending = %v, want stack", result.Pending)
+	}
+	if len(result.State.Stacks) != 0 {
+		t.Errorf("stacks = %v, want no invented stack", result.State.Stacks)
 	}
 	if want := []string{DefaultBundle}; !reflect.DeepEqual(result.State.Bundles, want) {
 		t.Errorf("bundles = %v, want %v", result.State.Bundles, want)
@@ -107,7 +123,7 @@ func TestResolveDetectsHostAndDocs(t *testing.T) {
 		t.Errorf("docs = %q, want docs", result.State.Layout.Docs)
 	}
 	want := []string{
-		PendingLanguage, PendingDecisions, PendingBundles,
+		PendingStack, PendingLanguage, PendingDecisions, PendingBundles,
 		PendingDescription, PendingDomain, PendingPackage,
 	}
 	if !reflect.DeepEqual(result.Pending, want) {
@@ -158,6 +174,7 @@ func TestResolveAsksOnlyAmbiguousQuestions(t *testing.T) {
 	project := t.TempDir()
 	makeDir(t, project, ".opencode")
 	makeDir(t, project, "docs")
+	writeSetupFile(t, project, "go.mod", "module example\n")
 	prompter := &scriptedPrompter{t: t, answers: []string{"es", "", "Demo project", "Testing", "N/A", "", "dev"}}
 
 	result, err := Resolve(Request{
@@ -227,6 +244,8 @@ func TestResolveMergesExistingState(t *testing.T) {
 		Language:      state.Language{CLI: "es", User: "es", Agent: "en"},
 		Layout:        state.Layout{Docs: "documentation"},
 		Bundles:       []string{"dev"},
+		Profile:       "go",
+		Stacks:        []string{"go"},
 		SpecEngine:    state.SpecEngine{ID: "none"},
 		Setup:         state.Setup{Pending: []string{PendingBundles}},
 	}
@@ -281,6 +300,12 @@ func TestResolveDetectsProfile(t *testing.T) {
 	}
 	if result.State.Profile != "go" {
 		t.Errorf("profile = %q, want go", result.State.Profile)
+	}
+	if contains(result.Pending, PendingStack) {
+		t.Errorf("pending = %v, want the detected stack resolved", result.Pending)
+	}
+	if len(result.State.Stacks) != 1 || result.State.Stacks[0] != "go" {
+		t.Errorf("stacks = %v, want go", result.State.Stacks)
 	}
 }
 

@@ -25,6 +25,7 @@ func TestCheckWithoutStateViaCLI(t *testing.T) {
 
 func TestCheckSucceedsWithoutRecommendations(t *testing.T) {
 	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
 		"--host", "opencode", "--name", "demo", "--description", "Demo project",
@@ -46,6 +47,7 @@ func TestCheckSucceedsWithoutRecommendations(t *testing.T) {
 
 func TestCheckReportsPendingAndDispatcherPermission(t *testing.T) {
 	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
 	_, _, code := runProject(t, project, "create", "--host", "opencode")
 	if code != ExitOK {
 		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
@@ -126,6 +128,7 @@ func TestCheckUnreadableStateIsError(t *testing.T) {
 
 func TestApplyRestoresDispatcherAndCheckConfirms(t *testing.T) {
 	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
 		"--host", "opencode", "--name", "demo", "--description", "Demo project",
@@ -164,6 +167,7 @@ func TestApplyRestoresDispatcherAndCheckConfirms(t *testing.T) {
 
 func TestDoctorViaCLI(t *testing.T) {
 	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
 		"--host", "opencode", "--name", "demo", "--description", "Demo project",
@@ -189,7 +193,7 @@ func TestDoctorViaCLI(t *testing.T) {
 		{MsgDoctorHost, map[string]string{"id": "opencode", "source": catalog.T("doctor.source.flag", nil)}},
 		{MsgDoctorSpecNone, nil},
 		{MsgDoctorSetupComplete, nil},
-		{MsgDoctorProfileNone, nil},
+		{MsgDoctorProfile, map[string]string{"profile": "go"}},
 		{MsgDoctorNextNone, nil},
 	}
 	for _, line := range lines {
@@ -280,6 +284,7 @@ func TestDoctorHooksLineIsComplete(t *testing.T) {
 
 func TestDoctorReportsManifestMissingAndNextApply(t *testing.T) {
 	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
 		"--host", "opencode", "--name", "demo", "--description", "Demo project",

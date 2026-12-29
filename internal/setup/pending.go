@@ -12,6 +12,7 @@ import (
 // is operational; check reports them without failing.
 const (
 	PendingHost        = "host"
+	PendingStack       = "stack"
 	PendingLanguage    = "language"
 	PendingDocs        = "docs"
 	PendingDecisions   = "decisions"
@@ -23,7 +24,7 @@ const (
 )
 
 var pendingOrder = []string{
-	PendingHost, PendingLanguage, PendingDocs, PendingDecisions, PendingBundles,
+	PendingHost, PendingStack, PendingLanguage, PendingDocs, PendingDecisions, PendingBundles,
 	PendingName, PendingDescription, PendingDomain, PendingPackage,
 }
 

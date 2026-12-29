@@ -143,7 +143,11 @@ func seedDetectedProfile(project, profileID string, enabled bool, bundles []stri
 		return nil, "", nil
 	}
 	proposal, ok := setup.DetectProfile(project)
-	if !ok || proposal.ID != profileID {
+	switch {
+	case ok && proposal.ID == profileID:
+	case !ok && profileID == setup.FallbackProfile:
+		proposal = setup.FallbackProposal()
+	default:
 		return nil, "", nil
 	}
 	path, err := ProfilePath(profileID)

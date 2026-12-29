@@ -84,7 +84,7 @@ func Check(request CheckRequest) (CheckReport, error) {
 	}
 
 	report := CheckReport{State: existing, Manifest: manifest}
-	report.Setup = setupStatuses(existing)
+	report.Setup = setupStatuses(request.Project, existing)
 	for _, item := range report.Setup {
 		if item.Pending {
 			report.Recommendations++
@@ -148,7 +148,7 @@ func Check(request CheckRequest) (CheckReport, error) {
 	return report, nil
 }
 
-func setupStatuses(existing *state.State) []SetupStatus {
+func setupStatuses(project string, existing *state.State) []SetupStatus {
 	pending := make(map[string]bool, len(existing.Setup.Pending))
 	for _, id := range existing.Setup.Pending {
 		pending[id] = true
@@ -159,6 +159,7 @@ func setupStatuses(existing *state.State) []SetupStatus {
 	}
 	return []SetupStatus{
 		{ID: setup.PendingHost, Value: existing.Host.ID, Pending: pending[setup.PendingHost]},
+		{ID: setup.PendingStack, Value: stackValue(project, existing), Pending: pending[setup.PendingStack]},
 		{ID: setup.PendingLanguage, Value: existing.Language.User, Pending: pending[setup.PendingLanguage]},
 		{ID: setup.PendingDocs, Value: existing.Layout.Docs, Pending: pending[setup.PendingDocs]},
 		{ID: setup.PendingDecisions, Value: decisions, Pending: pending[setup.PendingDecisions]},

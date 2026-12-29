@@ -234,6 +234,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	settleStackPending(project, &st)
 	owned, projectContext := ownedContent(project, selection.Snapshot, seed.ProjectContext)
 	if seededProfile != nil {
 		owned = append(owned, *seededProfile)

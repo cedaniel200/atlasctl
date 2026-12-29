@@ -68,7 +68,7 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 	}
 
 	wantPending := []string{
-		setup.PendingHost, setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles,
+		setup.PendingHost, setup.PendingStack, setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles,
 		setup.PendingDescription, setup.PendingDomain, setup.PendingPackage,
 	}
 	if !reflect.DeepEqual(result.Pending, wantPending) {
@@ -90,6 +90,12 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 	}
 	if written.Host.ID != "" {
 		t.Errorf("host = %q, want empty", written.Host.ID)
+	}
+	if written.Profile != setup.FallbackProfile {
+		t.Errorf("profile = %q, want the pending fallback", written.Profile)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".atlas", "profiles", setup.FallbackProfile+".yaml")); err != nil {
+		t.Errorf("the pending profile was not seeded: %v", err)
 	}
 	if want := []string{"dev"}; !reflect.DeepEqual(written.Bundles, want) {
 		t.Errorf("bundles = %v, want %v", written.Bundles, want)
@@ -113,6 +119,7 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 
 func TestCreateWithAllFlags(t *testing.T) {
 	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
 	req := request(t, project, setup.Answers{
 		Host:        "opencode",
 		Name:        "demo",
@@ -160,6 +167,7 @@ func TestCreateWithAllFlags(t *testing.T) {
 
 func TestCreateResumesFromPending(t *testing.T) {
 	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
 
 	first, err := Create(request(t, project, setup.Answers{Host: "opencode"}))
 	if err != nil {
@@ -448,6 +456,7 @@ func TestApplyUpdatesContentAndKeepsConfiguration(t *testing.T) {
 	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# v1\n")
 
 	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
 	createRequest := request(t, project, setup.Answers{
 		Host:        "opencode",
 		Name:        "demo",
