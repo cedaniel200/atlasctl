@@ -19,6 +19,8 @@ const (
 	MsgSetupReport                  = "setup.report"
 	MsgSetupProjectContextCreated   = "setup.project_context_created"
 	MsgSetupProjectContextPreserved = "setup.project_context_preserved"
+	MsgSetupProfileCreated          = "setup.profile_created"
+	MsgSetupProfilePreserved        = "setup.profile_preserved"
 	MsgSetupFailed                  = "setup.failed"
 	MsgApplyDone                    = "apply.done"
 	MsgApplyDryRun                  = "apply.dry_run"

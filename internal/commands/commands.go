@@ -46,6 +46,14 @@ var contentRoutes = []string{
 	"docs/project-context.md",
 }
 
+// seedOptions declares which adopter-owned files the command may seed: the
+// project context and the detected stack profile. Apply and configure never
+// seed; create and adopt seed only when the human did not choose a profile.
+type seedOptions struct {
+	ProjectContext bool
+	Profile        bool
+}
+
 // Request is the input of create, adopt or configure.
 type Request struct {
 	Project     string
@@ -80,6 +88,7 @@ type Result struct {
 	Report         *apply.Report
 	Hooks          hooks.Report
 	ProjectContext string
+	SeededProfile  string
 }
 
 // Create resolves the initial configuration and materializes the minimum.
@@ -158,7 +167,7 @@ func Apply(request ApplyRequest) (Result, error) {
 	if len(bundles) == 0 && request.Preset == "" {
 		bundles = []string{setup.DefaultBundle}
 	}
-	return deploy(request.Project, request.Snapshot, existing, manifest, st, strategy, bundles, request.Preset, request.Prune, request.DryRun, false)
+	return deploy(request.Project, request.Snapshot, existing, manifest, st, strategy, bundles, request.Preset, request.Prune, request.DryRun, seedOptions{})
 }
 
 func run(request Request, seedOwned bool) (Result, error) {
@@ -184,10 +193,12 @@ func run(request Request, seedOwned bool) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false, seedOwned)
+	seed := seedOptions{ProjectContext: seedOwned}
+	seed.Profile = seedOwned && request.Answers.Profile == ""
+	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false, seed)
 }
 
-func deploy(project, snapshotPath string, existing *state.State, manifest *state.Manifest, st state.State, strategy host.Strategy, bundles []string, preset string, prune, dryRun, seedOwned bool) (Result, error) {
+func deploy(project, snapshotPath string, existing *state.State, manifest *state.Manifest, st state.State, strategy host.Strategy, bundles []string, preset string, prune, dryRun bool, seed seedOptions) (result Result, err error) {
 	if st.Architecture.Stance == "" {
 		st.Architecture.Stance = "custom"
 	}
@@ -208,11 +219,25 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	seededProfile, profileStatus, err := seedDetectedProfile(project, st.Profile, seed.Profile, selection.IDs)
+	if err != nil {
+		return Result{}, err
+	}
+	if seededProfile != nil {
+		defer func() {
+			if err != nil {
+				_ = fsutil.RemoveProjectFile(project, seededProfile.Path)
+			}
+		}()
+	}
 	selection.Snapshot, err = resolvePlaceholders(project, selection.Snapshot, st)
 	if err != nil {
 		return Result{}, err
 	}
-	owned, projectContext := ownedContent(project, selection.Snapshot, seedOwned)
+	owned, projectContext := ownedContent(project, selection.Snapshot, seed.ProjectContext)
+	if seededProfile != nil {
+		owned = append(owned, *seededProfile)
+	}
 
 	var artifacts []plan.Generated
 	if strategy != nil {
@@ -281,6 +306,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 			DryRun:         true,
 			Report:         preview(planned),
 			ProjectContext: projectContext,
+			SeededProfile:  profileStatus,
 		}, nil
 	}
 
@@ -326,6 +352,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		Report:         report,
 		Hooks:          hookReport,
 		ProjectContext: projectContext,
+		SeededProfile:  profileStatus,
 	}, nil
 }
 

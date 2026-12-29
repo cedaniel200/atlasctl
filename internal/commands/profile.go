@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/cedaniel200/atlasctl/internal/fsutil"
+	"github.com/cedaniel200/atlasctl/internal/plan"
 	"github.com/cedaniel200/atlasctl/internal/setup"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
@@ -130,6 +131,39 @@ func WriteProfile(request ProfileWriteRequest) (ProfileWriteResult, error) {
 		return ProfileWriteResult{}, err
 	}
 	return ProfileWriteResult{Path: path, Profile: request.Proposal.ID}, nil
+}
+
+// seedDetectedProfile writes the profile detected from the project markers as
+// adopter-owned project data. It only acts when the human did not choose a
+// profile and the detected file is absent; an existing file is preserved. The
+// bytes come from the same renderer used by profile detect, so the format is
+// not duplicated.
+func seedDetectedProfile(project, profileID string, enabled bool, bundles []string) (*plan.Owned, string, error) {
+	if !enabled || profileID == "" {
+		return nil, "", nil
+	}
+	proposal, ok := setup.DetectProfile(project)
+	if !ok || proposal.ID != profileID {
+		return nil, "", nil
+	}
+	path, err := ProfilePath(profileID)
+	if err != nil {
+		return nil, "", err
+	}
+	if ProfileExists(project, profileID) {
+		return nil, "preserved", nil
+	}
+	data := renderProfile(proposal)
+	if err := fsutil.WriteProjectFile(project, path, data); err != nil {
+		return nil, "", err
+	}
+	bundle := ""
+	if len(bundles) > 0 {
+		bundle = bundles[0]
+	}
+	return &plan.Owned{
+		Path: path, Bundle: bundle, Origin: "profile", Data: data, Seed: true,
+	}, "created", nil
 }
 
 func renderProfile(proposal setup.ProfileProposal) []byte {

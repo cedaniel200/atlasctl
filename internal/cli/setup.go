@@ -67,6 +67,16 @@ func runSetup(options options, env Env, catalog i18n.Catalog) int {
 	case "preserved":
 		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProjectContextPreserved, map[string]string{"path": "docs/project-context.md"}))
 	}
+	if result.SeededProfile != "" {
+		if path, err := commands.ProfilePath(result.State.Profile); err == nil {
+			switch result.SeededProfile {
+			case "created":
+				fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProfileCreated, map[string]string{"path": path}))
+			case "preserved":
+				fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProfilePreserved, map[string]string{"path": path}))
+			}
+		}
+	}
 	if result.Report != nil {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupReport, map[string]string{
 			"updated":   strconv.Itoa(len(result.Report.Updated)),

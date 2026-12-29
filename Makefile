@@ -37,27 +37,11 @@ verify: dist
 	tar -xzf "$$archive" -C "$$tmp"; \
 	echo "running extracted binary"; \
 	"$$tmp/atlasctl" --help >/dev/null; \
-	mkdir -p "$$tmp/project/.atlas/profiles"; \
-	printf '%s\n' \
-		'name: verify' \
-		'stack:' \
-		'  language: "Go"' \
-		'  runtime: "TBD"' \
-		'  package_manager: "Go modules"' \
-		'structure:' \
-		'  source: "."' \
-		'  tests: "."' \
-		'commands:' \
-		'  install: "N/A"' \
-		'  build: "go build ./..."' \
-		'  run: "N/A"' \
-		'  test: "go test ./..."' \
-		'  lint: "go vet ./..."' \
-		'  quality: "go vet ./... && go test ./..."' \
-		> "$$tmp/project/.atlas/profiles/verify.yaml"; \
+	mkdir -p "$$tmp/project"; \
+	printf 'module verify\n' > "$$tmp/project/go.mod"; \
 	(cd "$$tmp/project" && "$$tmp/atlasctl" create --host opencode --name verify \
 		--description "Release verification" --domain "Harness" --package N/A \
-		--docs docs --no-decisions --bundle dev --profile verify >/dev/null); \
+		--docs docs --no-decisions --bundle dev >/dev/null); \
 	(cd "$$tmp/project" && "$$tmp/atlasctl" --lang en doctor | grep -F "Binary: $(VERSION)" >/dev/null); \
 	echo "checking tampered checksum"; \
 	awk 'NR == 1 { sub(/^[0-9a-f]+/, "0000000000000000000000000000000000000000000000000000000000000000") } { print }' "$(DIST)/SHA256SUMS" > "$$tmp/SHA256SUMS.bad"; \

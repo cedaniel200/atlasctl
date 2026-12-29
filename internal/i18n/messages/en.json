@@ -134,5 +134,7 @@
   "setup.prompt.domain": "domain summary (empty to leave pending) [{default}]: ",
   "setup.prompt.package": "base package (N/A if not applicable) [{default}]: ",
   "setup.project_context_created": "Project context seeded: {path} (owned). Edit it freely; apply never overwrites it.",
-  "setup.project_context_preserved": "Project context already exists and was preserved: {path}."
+  "setup.project_context_preserved": "Project context already exists and was preserved: {path}.",
+  "setup.profile_created": "Profile seeded: {path} (owned). Commands are TBD; validate them before relying on the profile.",
+  "setup.profile_preserved": "Profile already exists and was preserved: {path}."
 }
