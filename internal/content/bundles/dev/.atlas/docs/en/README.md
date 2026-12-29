@@ -64,6 +64,7 @@ by hand.
 
 ## Where to go
 
+- Prompt quality standard: [`prompt-standards.md`](prompt-standards.md)
 - Extend the harness: [`extending.md`](extending.md)
 - Update a project: [`../../../docs/harness/en/UPDATE.md`](../../../docs/harness/en/UPDATE.md)
 - Quickstart: [`../../../docs/harness/en/QUICKSTART.md`](../../../docs/harness/en/QUICKSTART.md)

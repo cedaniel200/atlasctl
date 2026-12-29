@@ -81,6 +81,13 @@ an experiment.
 
 ---
 
+## Skill
+
+Load `stack-research` to propose a stack profile: it carries the closed question list and the evidence
+rule. Return a proposal; do not apply it.
+
+---
+
 ## Method
 
 1. Restate the question in one sentence and check the ownership test.

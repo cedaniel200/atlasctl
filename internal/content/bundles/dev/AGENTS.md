@@ -207,9 +207,9 @@ In `manual` mode, the user invokes each phase; the `analyst` checks that no gate
 
 ## Skill Registry
 
-> **Triggers** can be expressed in any language; each skill declares trigger examples in its
-> `description` (body and description in English, `language.agent`).
-> **17 core + optional packs**; pack skills are registered when the pack is activated.
+> **Triggers** can be expressed in any language; each skill declares its trigger in the description or
+> the opening paragraph (body and description in English, `language.agent`).
+> **18 core + optional packs**; pack skills are registered when the pack is activated.
 
 | Skill | Path | Trigger |
 |---|---|---|
@@ -222,6 +222,7 @@ In `manual` mode, the user invokes each phase; the `analyst` checks that no gate
 | `grilling` | `.agents/skills/grilling/` | Stress-test a plan or design before building |
 | `test-driven-development` | `.agents/skills/test-driven-development/` | Red → green → refactor |
 | `implementation-standards` | `.agents/skills/implementation-standards/` | Engineering criteria: SOLID, Clean Code, refactors |
+| `stack-research` | `.agents/skills/stack-research/` | Propose a stack profile from sourced facts |
 | `using-git-worktrees` | `.agents/skills/using-git-worktrees/` | Isolate the change |
 | `git-workflow` | `.agents/skills/git-workflow/` | Branches, worktrees, PR, cleanup |
 | `architectural-decision-records` | `.agents/skills/architectural-decision-records/` | Record a durable decision |
