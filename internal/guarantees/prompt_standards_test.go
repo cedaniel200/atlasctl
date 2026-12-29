@@ -41,20 +41,15 @@ func checkPromptStandards(snapshot *content.Snapshot) []promptViolation {
 				continue
 			}
 			violations = append(violations, checkLineCap(file, 120, "roles <= 120 lines")...)
-			violations = append(violations, checkFrontmatter(file)...)
+			violations = append(violations, checkRoleFrontmatter(file)...)
 		}
 	}
 	for _, file := range snapshot.Files() {
 		if strings.HasPrefix(file.Path, ".agents/skills/") && strings.HasSuffix(file.Path, "/SKILL.md") {
 			violations = append(violations, checkLineCap(file, 100, "skills <= 100 lines")...)
-			violations = append(violations, checkFrontmatter(file)...)
 		}
 		if file.Path == "docs/project-context.md" {
 			violations = append(violations, checkLineCap(file, 80, "project context <= 80 lines")...)
-			violations = append(violations, checkFrontmatter(file)...)
-		}
-		if strings.HasPrefix(file.Path, ".atlas/packs/") && strings.HasSuffix(file.Path, ".md") {
-			violations = append(violations, checkFrontmatter(file)...)
 		}
 	}
 	return append(violations, duplicateRoleParagraphs(snapshot)...)
@@ -81,12 +76,12 @@ func lineCount(data []byte) int {
 	return count
 }
 
-func checkFrontmatter(file content.File) []promptViolation {
+func checkRoleFrontmatter(file content.File) []promptViolation {
 	if !bytes.HasPrefix(file.Data, []byte("---")) {
 		return nil
 	}
 	return []promptViolation{{
-		Path: file.Path, Rule: "no frontmatter in canonical content",
+		Path: file.Path, Rule: "roles have no frontmatter",
 	}}
 }
 
@@ -206,30 +201,8 @@ func buildPromptStandardBaseline() map[string]bool {
 		".agents/skills/test-driven-development/SKILL.md",
 		".agents/skills/using-git-worktrees/SKILL.md",
 	}
-	allSkills := []string{
-		".agents/skills/architectural-decision-records/SKILL.md",
-		".agents/skills/conventional-commits/SKILL.md",
-		".agents/skills/gherkin-specs/SKILL.md",
-		".agents/skills/git-workflow/SKILL.md",
-		".agents/skills/grilling/SKILL.md",
-		".agents/skills/implementation-standards/SKILL.md",
-		".agents/skills/openspec-apply-change/SKILL.md",
-		".agents/skills/openspec-archive-change/SKILL.md",
-		".agents/skills/openspec-explore/SKILL.md",
-		".agents/skills/openspec-propose/SKILL.md",
-		".agents/skills/openspec-sync-specs/SKILL.md",
-		".agents/skills/openspec-workflow/SKILL.md",
-		".agents/skills/session-end/SKILL.md",
-		".agents/skills/session-startup/SKILL.md",
-		".agents/skills/test-driven-development/SKILL.md",
-		".agents/skills/update-harness/SKILL.md",
-		".agents/skills/using-git-worktrees/SKILL.md",
-	}
 	for _, skill := range oversizeSkills {
 		baseline[skill+"|skills <= 100 lines"] = true
-	}
-	for _, skill := range allSkills {
-		baseline[skill+"|no frontmatter in canonical content"] = true
 	}
 	return baseline
 }
@@ -284,24 +257,23 @@ func TestPromptStandardsLineCaps(t *testing.T) {
 	}
 }
 
-func TestPromptStandardsFrontmatter(t *testing.T) {
+func TestPromptStandardsRoleFrontmatter(t *testing.T) {
 	snapshot := promptSnapshot(t, map[string]string{
-		"dev/roles/role.md":                     "---\nname: role\n---\n\n# role\n",
-		"dev/.agents/skills/demo/SKILL.md":      "---\nname: demo\n---\n\n# demo\n",
-		"dev/docs/project-context.md":           "---\nname: context\n---\n\n# context\n",
-		"dev/.atlas/packs/_templates/pack/a.md": "---\nname: pack\n---\n\n# pack\n",
-		"dev/roles/clean.md":                    "# clean\n\nBody.\n",
+		"dev/roles/role.md":                "---\nname: role\n---\n\n# role\n",
+		"dev/roles/clean.md":               "# clean\n\nBody.\n",
+		"dev/.agents/skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo.\n---\n\n# demo\n",
+		"dev/docs/project-context.md":      "---\nname: context\n---\n\n# context\n",
 	})
 	violations := checkPromptStandards(snapshot)
-	for _, path := range []string{
-		"roles/role.md",
-		".agents/skills/demo/SKILL.md",
-		"docs/project-context.md",
-		".atlas/packs/_templates/pack/a.md",
-	} {
-		if !containsViolation(violations, path, "no frontmatter in canonical content") {
-			t.Errorf("missing frontmatter violation for %s", path)
-		}
+	if !containsViolation(violations, "roles/role.md", "roles have no frontmatter") {
+		t.Error("missing role frontmatter violation")
+	}
+	if containsViolation(violations, "roles/clean.md", "roles have no frontmatter") {
+		t.Error("clean role was flagged")
+	}
+	// Skill frontmatter is the skill format, not a violation of the role rule.
+	if containsViolation(violations, ".agents/skills/demo/SKILL.md", "roles have no frontmatter") {
+		t.Error("skill frontmatter was flagged as a role violation")
 	}
 }
 

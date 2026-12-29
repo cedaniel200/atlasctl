@@ -1,3 +1,8 @@
+---
+name: stack-research
+description: Use when proposing a stack profile or verifying a profile value — carries the closed question list and the evidence rule. Trigger: "research this stack", "propose a stack profile", "what are the real commands?".
+---
+
 # Stack research
 
 > Use when a project needs a stack profile, or when a profile value is unverified. The result is a
