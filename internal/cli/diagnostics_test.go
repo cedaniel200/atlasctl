@@ -95,7 +95,7 @@ func TestCheckReportsPendingAndDispatcherPermission(t *testing.T) {
 	for id, args := range map[string]map[string]string{
 		MsgCheckStatePending:         nil,
 		MsgCheckDispatcherPermission: nil,
-		MsgCheckSummaryFindings:      {"count": "8"},
+		MsgCheckSummaryFindings:      {"count": "7"},
 	} {
 		if want := catalog.T(id, args); !strings.Contains(out, want) {
 			t.Errorf("stdout = %q, want %q", out, want)

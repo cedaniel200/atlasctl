@@ -68,7 +68,7 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 	}
 
 	wantPending := []string{
-		setup.PendingStack, setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles,
+		setup.PendingStack, setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions,
 		setup.PendingDescription, setup.PendingDomain, setup.PendingPackage,
 	}
 	if !reflect.DeepEqual(result.Pending, wantPending) {
@@ -188,6 +188,48 @@ func TestCreateWithAllFlags(t *testing.T) {
 	}
 }
 
+func TestCreateWithoutBundleDoesNotLeaveBundlesPending(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	req := request(t, project, setup.Answers{
+		Host: "opencode", Name: "demo", Description: "Demo project", Domain: "Testing",
+		BasePackage: "N/A", Docs: "docs", NoDecisions: true, ContentLanguage: "en",
+	})
+	result, err := Create(req)
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	written := readState(t, project)
+	if len(written.Bundles) != 1 || written.Bundles[0] != "dev" {
+		t.Errorf("bundles = %v, want dev", written.Bundles)
+	}
+	if hasPending(written.Setup.Pending, setup.PendingBundles) {
+		t.Errorf("pending = %v, want no bundles", written.Setup.Pending)
+	}
+	if !result.Complete || !written.Setup.Complete {
+		t.Errorf("complete = %v/%v, want true", result.Complete, written.Setup.Complete)
+	}
+}
+
+func TestCreateWithRealPendingLeavesOnlyThatPending(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	req := request(t, project, setup.Answers{
+		Host: "opencode", Name: "demo", Domain: "Testing",
+		BasePackage: "N/A", Docs: "docs", NoDecisions: true, ContentLanguage: "en",
+	})
+	result, err := Create(req)
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if result.Complete {
+		t.Error("Complete = true, want false")
+	}
+	if !reflect.DeepEqual(result.Pending, []string{setup.PendingDescription}) {
+		t.Errorf("pending = %v, want only description", result.Pending)
+	}
+}
+
 func TestCreateResumesFromPending(t *testing.T) {
 	project := t.TempDir()
 	writeProjectFile(t, project, "go.mod", "module example\n")
@@ -197,7 +239,7 @@ func TestCreateResumesFromPending(t *testing.T) {
 		t.Fatalf("first Create() error = %v", err)
 	}
 	wantPending := []string{
-		setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions, setup.PendingBundles,
+		setup.PendingLanguage, setup.PendingDocs, setup.PendingDecisions,
 		setup.PendingDescription, setup.PendingDomain, setup.PendingPackage,
 	}
 	if !reflect.DeepEqual(first.Pending, wantPending) {

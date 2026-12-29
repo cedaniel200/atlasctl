@@ -124,7 +124,7 @@ func TestCreateLeavesPendingAndSucceedsViaCLI(t *testing.T) {
 	if written.Setup.Complete {
 		t.Error("setup complete, want pending")
 	}
-	want := []string{"stack", "language", "docs", "decisions", "bundles", "description", "domain", "package"}
+	want := []string{"stack", "language", "docs", "decisions", "description", "domain", "package"}
 	if got := written.Setup.Pending; len(got) != len(want) {
 		t.Errorf("pending = %v, want %v", got, want)
 	}

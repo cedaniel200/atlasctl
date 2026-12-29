@@ -97,7 +97,7 @@ func TestResolveDetectsHostAndDocs(t *testing.T) {
 		t.Errorf("docs = %q, want docs", result.State.Layout.Docs)
 	}
 	want := []string{
-		PendingStack, PendingLanguage, PendingDecisions, PendingBundles,
+		PendingStack, PendingLanguage, PendingDecisions,
 		PendingDescription, PendingDomain, PendingPackage,
 	}
 	if !reflect.DeepEqual(result.Pending, want) {
