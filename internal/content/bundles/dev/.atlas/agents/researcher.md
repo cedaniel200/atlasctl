@@ -11,7 +11,8 @@
 ## Contract
 
 `AGENTS.md` is the operational source of truth. Read the project context, the active change and the
-ADRs before researching. Do not ask for information the repository already contains.
+ADRs before researching; do not ask for information the repository already contains. **Counterpart:**
+`analyst` assigns work and uses your findings; `reviewer` may ask you to verify claims.
 
 ---
 
@@ -92,7 +93,7 @@ rule. Return a proposal; do not apply it.
 
 1. Restate the question in one sentence and check the ownership test.
 2. Search the project first; if the answer is there, cite it and stop.
-3. Consult official documentation for the version in use, or design a reproducible experiment.
+3. Consult {{TOOL-LIBS-RESEARCH}} for the version in use, or design a reproducible experiment.
 4. Record the state: verified, assumption or blocked.
 5. State the effect on the decision, the case, the threshold or the technique.
 6. Return the output to the role that asked; do not edit their artifacts.

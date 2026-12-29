@@ -83,6 +83,10 @@ All of them must be defined (value or `N/A`).
 | `METRICS_PATH` | profile | yes |
 | `DO_NOT_TOUCH` | answer | yes |
 | `MEMORY` | answer | yes |
+| `TOOL-LIBS-RESEARCH` | `state.tools.libs-research` | no (fallback) |
+| `TOOL-MEMORY` | `state.tools.memory` | no (fallback) |
+| `TOOL-BROWSER` | `state.tools.browser` | no (fallback) |
+| `TOOL-ISSUES` | `state.tools.issues` | no (fallback) |
 | `OPENSPEC_COMMANDS_POLICY` | answer | no |
 | `ORCHESTRATION_POLICY` | answer | no |
 | `TBD_ITEMS` | answers | yes |
@@ -115,6 +119,20 @@ An empty field in the profile is **not composed**: it becomes `N/A` in the proje
 
 `N/A` **is not empty**: it is a contract value the agent interprets as "not applicable" (it skips the
 step and declares it).
+
+### Tool slots
+
+External tools are never named in content: the prompts and skills reference a **slot** and the
+project declares which tool fills it (`atlasctl configure --tool TOOL-MEMORY=<tool>`). The state holds
+a closed list: `libs-research`, `memory`, `browser`, `issues`. A filled slot resolves to its tool name;
+an empty slot resolves to its **fallback phrase**, so the rule stays true instead of becoming mute.
+
+| Slot | Placeholder | Fallback when empty |
+|---|---|---|
+| `TOOL-LIBS-RESEARCH` | `{{TOOL-LIBS-RESEARCH}}` | `the official documentation` |
+| `TOOL-MEMORY` | `{{TOOL-MEMORY}}` | `none configured` |
+| `TOOL-BROWSER` | `{{TOOL-BROWSER}}` | `the available web sources` |
+| `TOOL-ISSUES` | `{{TOOL-ISSUES}}` | `the project's issue tracker` |
 
 ---
 

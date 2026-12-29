@@ -52,7 +52,7 @@ When ready to implement, use the apply command for your host.
 
 4. **Create artifacts in sequence until apply-ready**
 
-   Use the **TodoWrite tool** to track progress through the artifacts.
+   Track progress through the artifacts as you go.
 
    Loop through artifacts in dependency order (artifacts with no pending dependencies first):
 
