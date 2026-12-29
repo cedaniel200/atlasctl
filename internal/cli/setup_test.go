@@ -284,8 +284,8 @@ func TestConfigureViaCLI(t *testing.T) {
 	}
 
 	written := cliState(t, project)
-	if written.Language.User != "en" || written.Layout.Docs != "documentation" {
-		t.Errorf("state = %+v, want en and documentation", written)
+	if written.Language.User != "es" || written.Language.CLI != "en" || written.Layout.Docs != "documentation" {
+		t.Errorf("state = %+v, want content es, CLI en and documentation", written)
 	}
 	if written.Host.ID != "opencode" {
 		t.Errorf("host = %q, want the preserved host", written.Host.ID)
@@ -296,6 +296,46 @@ func TestConfigureViaCLI(t *testing.T) {
 	}
 	if string(agents) != string(after) {
 		t.Error("configure rewrote AGENTS.md")
+	}
+}
+
+func TestConfigureContentLanguageViaCLI(t *testing.T) {
+	snapshot := t.TempDir()
+	writeCLIFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
+	writeCLIFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n- **Documentation language:** {{LANGUAGE_USER}}\n")
+	project := t.TempDir()
+	_, _, code := runProject(t, project,
+		"--lang", "en", "create", "--snapshot", snapshot,
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	agents, err := os.ReadFile(filepath.Join(project, "AGENTS.md"))
+	if err != nil {
+		t.Fatalf("ReadFile(AGENTS.md) error = %v", err)
+	}
+	if !strings.Contains(string(agents), "Documentation language:** en") {
+		t.Fatalf("AGENTS.md = %q, want the initial content language", agents)
+	}
+
+	_, _, code = runProject(t, project, "--lang", "es", "configure", "--snapshot", snapshot, "--content-lang", "es")
+	if code != ExitOK {
+		t.Fatalf("configure exit code = %d, want %d", code, ExitOK)
+	}
+
+	written := cliState(t, project)
+	if written.Language.CLI != "es" || written.Language.User != "es" {
+		t.Errorf("language = %+v, want CLI es and content es", written.Language)
+	}
+	after, err := os.ReadFile(filepath.Join(project, "AGENTS.md"))
+	if err != nil {
+		t.Fatalf("ReadFile(AGENTS.md) error = %v", err)
+	}
+	if !strings.Contains(string(after), "Documentation language:** es") {
+		t.Errorf("AGENTS.md = %q, want the new content language", after)
 	}
 }
 

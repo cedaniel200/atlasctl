@@ -312,6 +312,33 @@ func TestDoctorReportsManifestMissingAndNextApply(t *testing.T) {
 	}
 }
 
+func TestDoctorReportsDriftAndRecommendsApply(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	_, _, code := runProject(t, project,
+		"--lang", "es", "create",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	writeCLIFile(t, project, "AGENTS.md", "edited\n")
+
+	out, _, code := runProject(t, project, "--lang", "es", "doctor")
+	if code != ExitOK {
+		t.Fatalf("doctor exit code = %d, want %d", code, ExitOK)
+	}
+	catalog := i18n.New(i18n.Spanish)
+	if want := catalog.T(MsgDoctorDrift, map[string]string{"count": "1", "paths": "AGENTS.md"}); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+	if want := catalog.T(MsgDoctorNextApply, nil); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+}
+
 func TestDoctorReportsInvalidSpecWithoutFailing(t *testing.T) {
 	project := t.TempDir()
 	if _, _, code := runProject(t, project, "create", "--host", "opencode"); code != ExitOK {

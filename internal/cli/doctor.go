@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/cedaniel200/atlasctl/internal/commands"
 	"github.com/cedaniel200/atlasctl/internal/hooks"
@@ -116,6 +117,12 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorProfileNone, nil))
 	} else {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorProfile, map[string]string{"profile": report.Profile}))
+	}
+	if len(report.Drift) > 0 {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorDrift, map[string]string{
+			"count": strconv.Itoa(len(report.Drift)),
+			"paths": strings.Join(report.Drift, ", "),
+		}))
 	}
 	fmt.Fprintln(env.Stdout, nextActionLine(catalog, report.NextAction))
 

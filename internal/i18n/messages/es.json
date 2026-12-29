@@ -160,5 +160,7 @@
   "override.usage": "uso: atlasctl override <ruta>",
   "override.done": "Override registrado: {path} (base registrada {sha}).",
   "override.failed": "No se pudo registrar el override: {error}",
-  "override.not_configured": "El proyecto no está configurado; ejecuta create o adopt primero."
+  "override.not_configured": "El proyecto no está configurado; ejecuta create o adopt primero.",
+  "cli.invalid_language": "Idioma no soportado: {value}. Usa es o en.",
+  "doctor.drift": "Deriva: {count} archivo(s) difieren del manifiesto: {paths}. Ejecuta apply."
 }

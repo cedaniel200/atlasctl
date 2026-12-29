@@ -4,7 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cedaniel200/atlasctl/internal/commands"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
+	"github.com/cedaniel200/atlasctl/internal/setup"
 )
 
 func createOverrideProject(t *testing.T, project string) {
@@ -15,6 +17,27 @@ func createOverrideProject(t *testing.T, project string) {
 		"--docs", "docs", "--no-decisions", "--bundle", "dev",
 	); code != ExitOK {
 		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+}
+
+// createEmbeddedProject configures the project from the real embedded bundle so
+// the CLI override and check commands share the same base.
+func createEmbeddedProject(t *testing.T, project string) {
+	t.Helper()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	request := commands.Request{
+		Project: project,
+		Answers: setup.Answers{
+			Host: "opencode", Name: "demo", Description: "Demo", Domain: "Testing",
+			BasePackage: "N/A", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+		},
+		Getenv:      func(string) string { return "" },
+		Catalog:     i18n.New(i18n.English),
+		CLILanguage: "en",
+		LangSet:     true,
+	}
+	if _, err := commands.Create(request); err != nil {
+		t.Fatalf("Create() error = %v", err)
 	}
 }
 
@@ -53,16 +76,31 @@ func TestOverrideUsageViaCLI(t *testing.T) {
 	}
 }
 
-func TestCheckReportsStaleOverrideViaCLI(t *testing.T) {
+func TestOverrideRejectsGeneratedViaCLI(t *testing.T) {
 	project := t.TempDir()
-	createOverrideProject(t, project)
+	createEmbeddedProject(t, project)
+	_, errOut, code := runProject(t, project, "override", ".atlas/hooks/pre-commit")
+	if code != ExitError {
+		t.Errorf("exit code = %d, want %d", code, ExitError)
+	}
+	if !strings.Contains(errOut, "generated") {
+		t.Errorf("stderr = %q, want the generated explanation", errOut)
+	}
+}
+
+func TestCheckDoesNotReportFreshOverrideAsStaleViaCLI(t *testing.T) {
+	project := t.TempDir()
+	createEmbeddedProject(t, project)
 	writeCLIFile(t, project, "AGENTS.md", "adopted edit\n")
 	if _, errOut, code := runProject(t, project, "override", "AGENTS.md"); code != ExitOK {
 		t.Fatalf("override exit code = %d, want %d: %s", code, ExitOK, errOut)
 	}
 
-	out, _, _ := runProject(t, project, "--lang", "en", "check")
-	if !strings.Contains(out, "override AGENTS.md") || !strings.Contains(out, "recorded base") {
-		t.Errorf("check output = %q, want the stale override warning", out)
+	out, _, code := runProject(t, project, "--lang", "en", "check")
+	if code != ExitOK {
+		t.Errorf("check exit code = %d, want %d: %s", code, ExitOK, out)
+	}
+	if strings.Contains(out, "override AGENTS.md") {
+		t.Errorf("check output = %q, want no stale warning for a fresh override", out)
 	}
 }

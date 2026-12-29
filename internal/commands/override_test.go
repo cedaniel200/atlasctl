@@ -13,7 +13,7 @@ func overrideSnapshot(t *testing.T, agents string) string {
 	t.Helper()
 	root := t.TempDir()
 	writeProjectFile(t, root, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
-	writeProjectFile(t, root, "dev/AGENTS.md", agents)
+	writeProjectFile(t, root, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\nLanguage: {{LANGUAGE_USER}}\n\n"+agents)
 	writeProjectFile(t, root, "dev/docs/project-context.md", "# Context\n")
 	return root
 }
@@ -120,5 +120,8 @@ func TestOverrideErrors(t *testing.T) {
 	}
 	if _, err := Override(OverrideRequest{Project: project, Path: "docs/project-context.md"}); err == nil || !strings.Contains(err.Error(), "owned") {
 		t.Errorf("Override(owned) error = %v, want an owned error", err)
+	}
+	if _, err := Override(OverrideRequest{Project: project, Path: ".atlas/hooks/pre-commit"}); err == nil || !strings.Contains(err.Error(), "generated") {
+		t.Errorf("Override(generated) error = %v, want a generated error", err)
 	}
 }

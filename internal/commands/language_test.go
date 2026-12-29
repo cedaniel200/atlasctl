@@ -23,7 +23,7 @@ func languageAnswers() setup.Answers {
 	}
 }
 
-func TestConfigureLanguageUpdatesIntactBase(t *testing.T) {
+func TestConfigureCLILanguageLeavesContentUntouched(t *testing.T) {
 	project := t.TempDir()
 	snapshot := languageSnapshot(t)
 	createRequest := request(t, project, languageAnswers())
@@ -41,8 +41,39 @@ func TestConfigureLanguageUpdatesIntactBase(t *testing.T) {
 	if _, err := Configure(configureRequest); err != nil {
 		t.Fatalf("Configure() error = %v", err)
 	}
+	if got := readProjectFile(t, project, "AGENTS.md"); !strings.Contains(got, "Language: en") {
+		t.Errorf("AGENTS.md = %q, want the content language preserved", got)
+	}
+	written := readState(t, project)
+	if written.Language.User != "en" || written.Language.CLI != "es" {
+		t.Errorf("language = %+v, want content en and CLI es", written.Language)
+	}
+}
+
+func TestConfigureContentLanguageUpdatesIntactBase(t *testing.T) {
+	project := t.TempDir()
+	snapshot := languageSnapshot(t)
+	createRequest := request(t, project, languageAnswers())
+	createRequest.Snapshot = snapshot
+	createRequest.LangSet = true
+	createRequest.CLILanguage = "en"
+	if _, err := Create(createRequest); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	configureRequest := request(t, project, setup.Answers{ContentLanguage: "es"})
+	configureRequest.Snapshot = snapshot
+	configureRequest.LangSet = true
+	configureRequest.CLILanguage = "en"
+	if _, err := Configure(configureRequest); err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
 	if got := readProjectFile(t, project, "AGENTS.md"); !strings.Contains(got, "Language: es") {
-		t.Errorf("AGENTS.md = %q, want the new language", got)
+		t.Errorf("AGENTS.md = %q, want the new content language", got)
+	}
+	written := readState(t, project)
+	if written.Language.User != "es" || written.Language.CLI != "en" {
+		t.Errorf("language = %+v, want content es and CLI en", written.Language)
 	}
 }
 

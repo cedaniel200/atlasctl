@@ -77,6 +77,11 @@ func WriteProfile(request ProfileWriteRequest) (ProfileWriteResult, error) {
 	if request.Project == "" {
 		return ProfileWriteResult{}, errors.New("commands: project root is required")
 	}
+	lock, err := acquireProjectLock(request.Project)
+	if err != nil {
+		return ProfileWriteResult{}, err
+	}
+	defer releaseProjectLock(lock)
 	path, err := ProfilePath(request.Proposal.ID)
 	if err != nil {
 		return ProfileWriteResult{}, err

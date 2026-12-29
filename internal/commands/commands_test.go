@@ -183,13 +183,14 @@ func TestCreateResumesFromPending(t *testing.T) {
 	agents := readProjectFile(t, project, "AGENTS.md")
 
 	secondRequest := request(t, project, setup.Answers{
-		Name:        "demo",
-		Description: "Demo project",
-		Domain:      "Testing",
-		BasePackage: "N/A",
-		Docs:        "docs",
-		NoDecisions: true,
-		Bundles:     []string{"dev"},
+		Name:            "demo",
+		Description:     "Demo project",
+		Domain:          "Testing",
+		BasePackage:     "N/A",
+		Docs:            "docs",
+		NoDecisions:     true,
+		Bundles:         []string{"dev"},
+		ContentLanguage: "es",
 	})
 	secondRequest.LangSet = true
 	secondRequest.CLILanguage = "es"
@@ -373,8 +374,8 @@ func TestConfigurePreservesOwnedAndOverrides(t *testing.T) {
 	}
 
 	written := readState(t, project)
-	if written.Language.User != "en" {
-		t.Errorf("language = %+v, want en", written.Language)
+	if written.Language.User != "es" || written.Language.CLI != "en" {
+		t.Errorf("language = %+v, want content es and CLI en", written.Language)
 	}
 	if written.Layout.Docs != "documentation" {
 		t.Errorf("docs = %q, want documentation", written.Layout.Docs)

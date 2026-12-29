@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cedaniel200/atlasctl/internal/setup"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
@@ -36,6 +37,34 @@ func TestApplyRefusesNewerProjectVersion(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(project, "AGENTS.md")); !os.IsNotExist(err) {
 		t.Errorf("the refused apply wrote AGENTS.md: %v", err)
+	}
+}
+
+func TestApplyRefusesNewerManifestVersion(t *testing.T) {
+	project := t.TempDir()
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	manifestPath := filepath.Join(project, ".atlas", "manifest.json")
+	manifest, err := state.LoadManifest(manifestPath)
+	if err != nil {
+		t.Fatalf("LoadManifest() error = %v", err)
+	}
+	manifest.EngineVersion = "0.7.0"
+	if err := state.SaveManifest(manifestPath, manifest); err != nil {
+		t.Fatalf("SaveManifest() error = %v", err)
+	}
+	agentsBefore := readProjectFile(t, project, "AGENTS.md")
+
+	_, err = Apply(ApplyRequest{Project: project, Snapshot: testSnapshot(t)})
+	if err == nil {
+		t.Fatal("Apply() error = nil, want a newer-manifest refusal")
+	}
+	if !strings.Contains(err.Error(), "manifest") || !strings.Contains(err.Error(), "0.7.0") || !strings.Contains(err.Error(), EngineVersion) {
+		t.Errorf("Apply() error = %q, want the manifest version and the binary version", err)
+	}
+	if got := readProjectFile(t, project, "AGENTS.md"); got != agentsBefore {
+		t.Error("the refused apply changed AGENTS.md")
 	}
 }
 

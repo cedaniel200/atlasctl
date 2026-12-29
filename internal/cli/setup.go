@@ -200,6 +200,15 @@ func parseSetupArgs(args []string) (setup.Answers, string, *usageError) {
 				return answers, snapshot, err
 			}
 			snapshot, index = value, next
+		case matchesFlag(arg, "--content-lang"):
+			value, next, err := flagValue(args, index, "--content-lang")
+			if err != nil {
+				return answers, snapshot, err
+			}
+			if _, ok := i18n.Parse(value); !ok {
+				return answers, snapshot, &usageError{id: MsgInvalidLanguageFlag, args: map[string]string{"value": value}}
+			}
+			answers.ContentLanguage, index = value, next
 		default:
 			return answers, snapshot, &usageError{id: MsgUnknownFlag, args: map[string]string{"flag": arg}}
 		}

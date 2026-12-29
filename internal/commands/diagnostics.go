@@ -218,6 +218,17 @@ func overrideStatuses(request CheckRequest, existing *state.State, manifest *sta
 	if err != nil {
 		return nil, err.Error()
 	}
+	// apply resolves placeholders and relocates documentation before hashing the
+	// base it writes. The stale check must compare against the same resolved base
+	// or every override recorded by apply looks stale.
+	selection.Snapshot, err = resolvePlaceholders(request.Project, selection.Snapshot, *existing)
+	if err != nil {
+		return nil, err.Error()
+	}
+	selection.Snapshot, err = relocateDocs(selection.Snapshot, existing.Layout.Docs)
+	if err != nil {
+		return nil, err.Error()
+	}
 	var overrides []OverrideStatus
 	for path, entry := range manifest.Files {
 		if entry.Layer != state.LayerOverrides {
@@ -343,6 +354,7 @@ type DoctorReport struct {
 	Setup                  state.Setup
 	Profile                string
 	Stacks                 []StackStatus
+	Drift                  []string
 	Lock                   projectlock.Status
 	NextAction             string
 }
@@ -373,6 +385,25 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 	report.Lock, err = projectlock.Inspect(request.Project)
 	if err != nil {
 		return DoctorReport{}, err
+	}
+	if manifest != nil {
+		classified, err := classify.Classify(manifest, fsutil.RootReader{Root: request.Project})
+		if err != nil {
+			return DoctorReport{}, err
+		}
+		for _, file := range classified.Files() {
+			if file.Path == hooks.DispatcherPath {
+				continue
+			}
+			if file.Layer != state.LayerBase && file.Layer != state.LayerGenerated {
+				continue
+			}
+			if file.Status == classify.StatusIntact {
+				continue
+			}
+			report.Drift = append(report.Drift, file.Path)
+		}
+		sort.Strings(report.Drift)
 	}
 
 	resolution, err := host.Resolve(request.Project, "", request.Getenv)
@@ -445,6 +476,8 @@ func nextAction(report DoctorReport) string {
 		return "review"
 	case report.Lock.Exists && report.Lock.Stale:
 		return "review"
+	case len(report.Drift) > 0:
+		return "apply"
 	case !report.Setup.Complete:
 		return "configure"
 	case missingStackProfile(report.Stacks):
