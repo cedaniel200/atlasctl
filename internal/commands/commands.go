@@ -260,6 +260,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if _, err := spec.Resolve(st.SpecEngine, project); err != nil {
 		return Result{}, err
 	}
+	normalizeLayoutDefaults(&st)
 	layout, err := spec.ResolveLayout(st.Layout)
 	if err != nil {
 		return Result{}, err
@@ -794,5 +795,45 @@ func layoutState(layout spec.Layout) state.Layout {
 		value := layout.Decisions
 		result.Decisions = &value
 	}
+	if layout.SpecsDeclared {
+		value := layout.Specs
+		result.Specs = &value
+	}
+	if layout.ChangesDeclared {
+		value := layout.Changes
+		result.Changes = &value
+	}
 	return result
+}
+
+// normalizeLayoutDefaults fills the specification-engine paths implied by the
+// declared engine when the state predates them. A state without a spec engine
+// never keeps a specs route; an openspec state derives specs and changes under
+// its declared root. It never writes directories.
+func normalizeLayoutDefaults(st *state.State) {
+	switch st.SpecEngine.ID {
+	case "none":
+		st.Layout.Specs = nil
+		if blankPath(st.Layout.Changes) {
+			value := "changes"
+			st.Layout.Changes = &value
+		}
+	case "openspec":
+		root := strings.TrimSuffix(strings.TrimSpace(st.SpecEngine.Root), "/")
+		if root == "" {
+			return
+		}
+		if blankPath(st.Layout.Specs) {
+			value := root + "/specs"
+			st.Layout.Specs = &value
+		}
+		if blankPath(st.Layout.Changes) {
+			value := root + "/changes"
+			st.Layout.Changes = &value
+		}
+	}
+}
+
+func blankPath(value *string) bool {
+	return value == nil || strings.TrimSpace(*value) == ""
 }

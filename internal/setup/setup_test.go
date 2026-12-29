@@ -387,6 +387,134 @@ func TestResolveDetectsOpenSpecRoot(t *testing.T) {
 	if result.State.SpecEngine.ID != "openspec" || result.State.SpecEngine.Root != "openspec" {
 		t.Errorf("spec engine = %+v, want openspec", result.State.SpecEngine)
 	}
+	if result.State.Layout.Specs == nil || *result.State.Layout.Specs != "openspec/specs" {
+		t.Errorf("specs = %v, want openspec/specs", result.State.Layout.Specs)
+	}
+	if result.State.Layout.Changes == nil || *result.State.Layout.Changes != "openspec/changes" {
+		t.Errorf("changes = %v, want openspec/changes", result.State.Layout.Changes)
+	}
+}
+
+func stringPtr(value string) *string {
+	return &value
+}
+
+func TestResolveDefaultsSpecLayoutWithoutEngine(t *testing.T) {
+	project := t.TempDir()
+	result, err := Resolve(Request{
+		Project: project, Answers: Answers{Host: "opencode"}, Getenv: emptyEnv, CLILanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if result.State.SpecEngine.ID != "none" {
+		t.Fatalf("spec engine = %+v, want none", result.State.SpecEngine)
+	}
+	if result.State.Layout.Specs != nil {
+		t.Errorf("specs = %v, want absent without a spec engine", *result.State.Layout.Specs)
+	}
+	if result.State.Layout.Changes == nil || *result.State.Layout.Changes != "changes" {
+		t.Errorf("changes = %v, want changes", result.State.Layout.Changes)
+	}
+}
+
+func TestResolveAppliesSpecLayoutOverrides(t *testing.T) {
+	project := t.TempDir()
+	makeDir(t, project, "openspec")
+	result, err := Resolve(Request{
+		Project: project,
+		Answers: Answers{
+			Host: "opencode", Specs: "specs/", Changes: "work/changes",
+		},
+		Getenv: emptyEnv, CLILanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if result.State.Layout.Specs == nil || *result.State.Layout.Specs != "specs" {
+		t.Errorf("specs = %v, want the --specs override without the trailing slash", result.State.Layout.Specs)
+	}
+	if result.State.Layout.Changes == nil || *result.State.Layout.Changes != "work/changes" {
+		t.Errorf("changes = %v, want the --changes override", result.State.Layout.Changes)
+	}
+}
+
+func TestResolvePreservesDeclaredSpecLayoutOnOpenSpec(t *testing.T) {
+	project := t.TempDir()
+	makeDir(t, project, "openspec")
+	existing := &state.State{
+		SchemaVersion: state.SchemaVersion,
+		Host:          state.Host{ID: "opencode", Source: "flag"},
+		Language:      state.Language{CLI: "en", User: "en", Agent: "en"},
+		Bundles:       []string{"dev"},
+		Profile:       "go",
+		Stacks:        state.Stacks{{ID: "go", Profile: "go", Paths: []string{"."}}},
+		SpecEngine:    state.SpecEngine{ID: "openspec", Root: "openspec"},
+		Layout: state.Layout{
+			Docs: "docs", Specs: stringPtr("specs"), Changes: stringPtr("changes"),
+		},
+		Setup: state.Setup{Pending: []string{}},
+	}
+	result, err := Resolve(Request{Project: project, Existing: existing, Getenv: emptyEnv, CLILanguage: "en"})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if result.State.Layout.Specs == nil || *result.State.Layout.Specs != "specs" {
+		t.Errorf("specs = %v, want the declared specs route preserved", result.State.Layout.Specs)
+	}
+	if result.State.Layout.Changes == nil || *result.State.Layout.Changes != "changes" {
+		t.Errorf("changes = %v, want the declared changes route preserved", result.State.Layout.Changes)
+	}
+}
+
+func TestResolveClearsSpecsWhenSwitchingToNone(t *testing.T) {
+	project := t.TempDir()
+	existing := &state.State{
+		SchemaVersion: state.SchemaVersion,
+		Host:          state.Host{ID: "opencode", Source: "flag"},
+		Language:      state.Language{CLI: "en", User: "en", Agent: "en"},
+		Bundles:       []string{"dev"},
+		Profile:       "go",
+		Stacks:        state.Stacks{{ID: "go", Profile: "go", Paths: []string{"."}}},
+		SpecEngine:    state.SpecEngine{ID: "none"},
+		Layout: state.Layout{
+			Docs: "docs", Specs: stringPtr("openspec/specs"), Changes: stringPtr("openspec/changes"),
+		},
+		Setup: state.Setup{Pending: []string{}},
+	}
+	result, err := Resolve(Request{Project: project, Existing: existing, Getenv: emptyEnv, CLILanguage: "en"})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if result.State.Layout.Specs != nil {
+		t.Errorf("specs = %v, want absent after switching to none", *result.State.Layout.Specs)
+	}
+	if result.State.Layout.Changes == nil || *result.State.Layout.Changes != "openspec/changes" {
+		t.Errorf("changes = %v, want the declared changes route preserved", result.State.Layout.Changes)
+	}
+}
+
+func TestResolveRejectsInvalidSpecLayoutOverride(t *testing.T) {
+	cases := []struct {
+		name    string
+		answers Answers
+		field   string
+	}{
+		{"specs traversal", Answers{Specs: "../specs"}, "specs"},
+		{"specs absolute", Answers{Specs: "/specs"}, "specs"},
+		{"changes traversal", Answers{Changes: "../changes"}, "changes"},
+		{"changes absolute", Answers{Changes: "/changes"}, "changes"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answers := testCase.answers
+			answers.Host = "opencode"
+			_, err := Resolve(Request{Project: t.TempDir(), Answers: answers, Getenv: emptyEnv, CLILanguage: "en"})
+			if err == nil || !strings.Contains(err.Error(), "invalid "+testCase.field+" path") {
+				t.Fatalf("Resolve() error = %v, want an invalid %s path error", err, testCase.field)
+			}
+		})
+	}
 }
 
 func TestTerminalReturnsDefaultOnEmptyOrEOF(t *testing.T) {

@@ -61,8 +61,15 @@ func placeholderContext(project string, snapshot *content.Snapshot, st state.Sta
 		ArchitectureNotes:   st.Architecture.Notes,
 		Preferences:         st.Preferences,
 		Tools:               st.Tools.SlotValues(),
-		ProfileID:           st.Profile,
-		Stacks:              make([]placeholders.Stack, 0, len(st.Stacks)),
+		Layout: placeholders.Layout{
+			Docs:       st.Layout.Docs,
+			Decisions:  optionalPath(st.Layout.Decisions),
+			Specs:      optionalPath(st.Layout.Specs),
+			Changes:    optionalPath(st.Layout.Changes),
+			SpecEngine: st.SpecEngine.ID,
+		},
+		ProfileID: st.Profile,
+		Stacks:    make([]placeholders.Stack, 0, len(st.Stacks)),
 	}
 	for _, stack := range st.Stacks {
 		entry := placeholders.Stack{
@@ -95,6 +102,13 @@ func placeholderContext(project string, snapshot *content.Snapshot, st state.Sta
 		context.ProfileLoaded = context.Stacks[0].Loaded
 	}
 	return context, nil
+}
+
+func optionalPath(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return strings.TrimSpace(*value)
 }
 
 func loadProfile(project string, snapshot *content.Snapshot, profileID string) (profile.Data, bool, error) {

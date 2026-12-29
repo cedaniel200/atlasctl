@@ -1,8 +1,10 @@
 package setup
 
 import (
+	"fmt"
 	"strings"
 
+	"github.com/cedaniel200/atlasctl/internal/fsutil"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
@@ -98,6 +100,78 @@ func resolveDecisions(request Request, resolved *state.State, pending map[string
 	resolved.Layout.Decisions = nil
 	pending[PendingDecisions] = true
 	return nil
+}
+
+// resolveSpecLayout derives the specification-engine paths from the declared
+// engine. It never adds a pending question: the paths follow the engine rather
+// than the interview. An explicit flag or a previously declared path wins while
+// the engine stays openspec; the none engine never declares a specs directory.
+func resolveSpecLayout(request Request, resolved *state.State) error {
+	specs := existingLayoutPath(request.Existing, func(layout state.Layout) *string { return layout.Specs })
+	changes := existingLayoutPath(request.Existing, func(layout state.Layout) *string { return layout.Changes })
+
+	if request.Answers.Specs != "" {
+		value, err := declaredLayoutPath("specs", request.Answers.Specs)
+		if err != nil {
+			return err
+		}
+		specs = &value
+	}
+	if request.Answers.Changes != "" {
+		value, err := declaredLayoutPath("changes", request.Answers.Changes)
+		if err != nil {
+			return err
+		}
+		changes = &value
+	}
+
+	switch resolved.SpecEngine.ID {
+	case "none":
+		specs = nil
+		if changes == nil {
+			value := "changes"
+			changes = &value
+		}
+	case "openspec":
+		root := strings.TrimSuffix(strings.TrimSpace(resolved.SpecEngine.Root), "/")
+		if root != "" {
+			if specs == nil {
+				value := root + "/specs"
+				specs = &value
+			}
+			if changes == nil {
+				value := root + "/changes"
+				changes = &value
+			}
+		}
+	}
+	resolved.Layout.Specs = specs
+	resolved.Layout.Changes = changes
+	return nil
+}
+
+func existingLayoutPath(existing *state.State, pick func(state.Layout) *string) *string {
+	if existing == nil {
+		return nil
+	}
+	value := pick(existing.Layout)
+	if value == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*value)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
+}
+
+func declaredLayoutPath(name, value string) (string, error) {
+	trimmed := strings.TrimSpace(value)
+	cleaned := strings.TrimSuffix(trimmed, "/")
+	if err := fsutil.ValidateRelative(cleaned); err != nil {
+		return "", fmt.Errorf("setup: invalid %s path %q: %w", name, value, err)
+	}
+	return cleaned, nil
 }
 
 func joinChoices(values []string) string {

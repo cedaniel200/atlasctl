@@ -11,14 +11,18 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
-// Layout is the declared documentation and decisions layout. A false Declared
-// flag means the state did not declare the route; the engine must not assume
-// or create it.
+// Layout is the declared documentation, decisions and specification-engine
+// layout. A false Declared flag means the state did not declare the route; the
+// engine must not assume or create it.
 type Layout struct {
 	Docs              string
 	Decisions         string
+	Specs             string
+	Changes           string
 	DocsDeclared      bool
 	DecisionsDeclared bool
+	SpecsDeclared     bool
+	ChangesDeclared   bool
 }
 
 // ResolveLayout normalizes and validates the layout declared in the state.
@@ -38,11 +42,33 @@ func ResolveLayout(declared state.Layout) (Layout, error) {
 		}
 	}
 
+	specs := ""
+	specsDeclared := false
+	if declared.Specs != nil {
+		specs, specsDeclared, err = declaredPath("specs", *declared.Specs)
+		if err != nil {
+			return Layout{}, err
+		}
+	}
+
+	changes := ""
+	changesDeclared := false
+	if declared.Changes != nil {
+		changes, changesDeclared, err = declaredPath("changes", *declared.Changes)
+		if err != nil {
+			return Layout{}, err
+		}
+	}
+
 	return Layout{
 		Docs:              docs,
 		Decisions:         decisions,
+		Specs:             specs,
+		Changes:           changes,
 		DocsDeclared:      docsDeclared,
 		DecisionsDeclared: decisionsDeclared,
+		SpecsDeclared:     specsDeclared,
+		ChangesDeclared:   changesDeclared,
 	}, nil
 }
 

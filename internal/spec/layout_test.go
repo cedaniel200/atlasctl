@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/cedaniel200/atlasctl/internal/state"
@@ -83,6 +84,36 @@ func TestResolveLayoutEmptyDecisionPointerIsAbsent(t *testing.T) {
 	}
 }
 
+func TestResolveLayoutReadsDeclaredSpecsAndChanges(t *testing.T) {
+	resolved, err := ResolveLayout(state.Layout{
+		Docs:    "docs",
+		Specs:   ptr("openspec/specs/"),
+		Changes: ptr("openspec/changes/"),
+	})
+	if err != nil {
+		t.Fatalf("ResolveLayout() error = %v", err)
+	}
+	if !resolved.SpecsDeclared || resolved.Specs != "openspec/specs" {
+		t.Errorf("specs = %+v, want the declared openspec/specs route", resolved)
+	}
+	if !resolved.ChangesDeclared || resolved.Changes != "openspec/changes" {
+		t.Errorf("changes = %+v, want the declared openspec/changes route", resolved)
+	}
+}
+
+func TestResolveLayoutRecordsAbsentSpecsAndChanges(t *testing.T) {
+	resolved, err := ResolveLayout(state.Layout{Docs: "docs", Specs: ptr(""), Changes: nil})
+	if err != nil {
+		t.Fatalf("ResolveLayout() error = %v", err)
+	}
+	if resolved.SpecsDeclared || resolved.Specs != "" {
+		t.Errorf("specs = %+v, want an absent route", resolved)
+	}
+	if resolved.ChangesDeclared || resolved.Changes != "" {
+		t.Errorf("changes = %+v, want an absent route", resolved)
+	}
+}
+
 func TestResolveLayoutRejectsInvalidPaths(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -92,11 +123,19 @@ func TestResolveLayoutRejectsInvalidPaths(t *testing.T) {
 		{"docs absolute", state.Layout{Docs: "/docs"}},
 		{"decisions traversal", state.Layout{Docs: "docs", Decisions: ptr("../adr")}},
 		{"decisions absolute", state.Layout{Docs: "docs", Decisions: ptr("/adr")}},
+		{"specs traversal", state.Layout{Docs: "docs", Specs: ptr("../specs")}},
+		{"specs absolute", state.Layout{Docs: "docs", Specs: ptr("/specs")}},
+		{"changes traversal", state.Layout{Docs: "docs", Changes: ptr("../changes")}},
+		{"changes absolute", state.Layout{Docs: "docs", Changes: ptr("/changes")}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			if _, err := ResolveLayout(testCase.layout); err == nil {
+			_, err := ResolveLayout(testCase.layout)
+			if err == nil {
 				t.Fatal("ResolveLayout() error = nil, want an invalid path error")
+			}
+			if !strings.Contains(err.Error(), "spec: invalid ") {
+				t.Errorf("error = %q, want the invalid path prefix", err)
 			}
 		})
 	}
