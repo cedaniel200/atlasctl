@@ -60,6 +60,7 @@ func placeholderContext(project string, snapshot *content.Snapshot, st state.Sta
 		ArchitectureSummary: st.Architecture.Stance,
 		ArchitectureNotes:   st.Architecture.Notes,
 		Preferences:         st.Preferences,
+		Tools:               st.Tools.SlotValues(),
 		ProfileID:           st.Profile,
 		Stacks:              make([]placeholders.Stack, 0, len(st.Stacks)),
 	}

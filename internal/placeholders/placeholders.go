@@ -32,6 +32,7 @@ type Context struct {
 	ArchitectureSummary string
 	ArchitectureNotes   string
 	Preferences         map[string]string
+	Tools               map[string]string
 	Stacks              []Stack
 	ProfileID           string
 	Profile             profile.Data
@@ -50,6 +51,7 @@ var known = map[string]bool{
 	"CRAP_COMMAND": true, "CRAP_THRESHOLD": true, "QA_ENVIRONMENT": true,
 	"SERVICE_NAME": true, "APP_PORT": true, "HEALTH_URL": true, "STACKS_TABLE": true,
 	"STACK_CONTEXT": true, "METRICS_PATH": true, "DO_NOT_TOUCH": true, "MEMORY": true,
+	"TOOL-LIBS-RESEARCH": true, "TOOL-MEMORY": true, "TOOL-BROWSER": true, "TOOL-ISSUES": true,
 	"OPENSPEC_COMMANDS_POLICY": true, "ORCHESTRATION_POLICY": true, "TBD_ITEMS": true,
 }
 
@@ -157,6 +159,14 @@ func (c Context) value(token string) (string, error) {
 		return policy(c.Preferences, "orchestration", "orchestrated"), nil
 	case "MEMORY":
 		return optional(preference(c.Preferences, "memory")), nil
+	case "TOOL-LIBS-RESEARCH":
+		return c.tool("TOOL-LIBS-RESEARCH", "the official documentation"), nil
+	case "TOOL-MEMORY":
+		return c.tool("TOOL-MEMORY", "none configured"), nil
+	case "TOOL-BROWSER":
+		return c.tool("TOOL-BROWSER", "the available web sources"), nil
+	case "TOOL-ISSUES":
+		return c.tool("TOOL-ISSUES", "the project's issue tracker"), nil
 	case "C4_CONTEXT", "ADRS_NOTE", "LICENSE", "DO_NOT_TOUCH", "TBD_ITEMS":
 		return "N/A", nil
 	default:
@@ -193,6 +203,15 @@ func pendingOrTBD(value string) string {
 
 func (c Context) command(name string) string {
 	return c.Profile.Commands[name]
+}
+
+// tool returns the declared tool for a slot or its fallback wording. An empty
+// slot never renders silently.
+func (c Context) tool(slot, fallback string) string {
+	if value := strings.TrimSpace(c.Tools[slot]); value != "" {
+		return value
+	}
+	return fallback
 }
 
 func (c Context) quality(name string) string {
