@@ -230,6 +230,28 @@ func TestApplyIsIdempotent(t *testing.T) {
 	assertNoNewOrTemporaryFiles(t, root)
 }
 
+func TestApplyDeletesTrackedOrphanOutsideRoutes(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "CLAUDE.md"), []byte("legacy\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	planned := &plan.Plan{
+		Manifest: &state.Manifest{SchemaVersion: state.SchemaVersion, Files: map[string]state.ManifestFile{}},
+		Actions:  []plan.Action{{Path: "CLAUDE.md", Kind: plan.Delete, Layer: state.LayerGenerated}},
+	}
+	report, err := Apply(Request{
+		Root: root, Plan: planned, Allowed: []string{"AGENTS.md"},
+		Tracked: []string{"CLAUDE.md"}, EngineVersion: "0.6.0", GeneratedAt: fixedTime,
+	})
+	if err != nil {
+		t.Fatalf("Apply() error = %v, want the tracked orphan to be deleted", err)
+	}
+	assertPaths(t, report.Pruned, "CLAUDE.md")
+	if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); !os.IsNotExist(err) {
+		t.Errorf("CLAUDE.md still exists: %v", err)
+	}
+}
+
 func TestApplyRejectsUnauthorizedPathBeforeWriting(t *testing.T) {
 	root := t.TempDir()
 	snapshot := snapshotWith(t, map[string]string{"AGENTS.md": "nuevo\n"})

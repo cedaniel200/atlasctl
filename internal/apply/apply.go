@@ -39,10 +39,14 @@ type Report struct {
 // directories that must disappear, such as the singular OpenCode agents
 // directory.
 type Request struct {
-	Root          string
-	Plan          *plan.Plan
-	Allowed       []string
-	RemoveDirs    []string
+	Root       string
+	Plan       *plan.Plan
+	Allowed    []string
+	RemoveDirs []string
+	// Tracked lists paths present in the previous manifest. Deleting an
+	// orphan recorded there is allowed even when the current host routes no
+	// longer include it (for example a legacy generated file after upgrade).
+	Tracked       []string
 	EngineVersion string
 	GeneratedAt   time.Time
 	// SkipManifestWrite asks the application not to rewrite an already
@@ -209,6 +213,12 @@ func preflight(request Request) error {
 	if err != nil {
 		return err
 	}
+	tracked := make(map[string]bool, len(request.Tracked))
+	for _, trackedPath := range request.Tracked {
+		if err := fsutil.ValidateRelative(trackedPath); err == nil {
+			tracked[trackedPath] = true
+		}
+	}
 	if err := fsutil.CheckNoSymlinks(request.Root, manifestPath); err != nil {
 		return fmt.Errorf("apply: %w", err)
 	}
@@ -220,7 +230,7 @@ func preflight(request Request) error {
 		if _, err := fsutil.SafeJoin(request.Root, action.Path); err != nil {
 			return fmt.Errorf("apply: %w", err)
 		}
-		if !isAuthorized(action.Path, allowed) {
+		if !isAuthorized(action.Path, allowed) && !(action.Kind == plan.Delete && tracked[action.Path]) {
 			return fmt.Errorf("apply: path %q is outside .atlas/ and the routes declared by the host", action.Path)
 		}
 		if err := fsutil.CheckNoSymlinks(request.Root, action.Path); err != nil {
