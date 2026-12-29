@@ -61,6 +61,13 @@ func runMigrate(options options, env Env, catalog i18n.Catalog) int {
 	}
 
 	fmt.Fprintln(env.Stdout, catalog.T(MsgMigrateDone, map[string]string{"backup": result.BackupDir}))
+	if result.State != nil {
+		if result.State.Hooks.Installed {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgMigrateHooksActive, nil))
+		} else {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgMigrateHooksInactive, nil))
+		}
+	}
 	if result.Plan.Scripts > 0 {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgMigrateScripts, map[string]string{
 			"count": strconv.Itoa(result.Plan.Scripts),

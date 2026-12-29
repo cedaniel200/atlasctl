@@ -11,6 +11,17 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
+func TestHostStackSpecsReportsProfileReadError(t *testing.T) {
+	project := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(project, ".atlas", "profiles", "bad.yaml"), 0o755); err != nil {
+		t.Fatalf("MkdirAll(profile) error = %v", err)
+	}
+	st := state.State{Stacks: state.Stacks{{ID: "bad", Profile: "bad", Paths: []string{"."}}}}
+	if _, err := hostStackSpecs(project, nil, st); err == nil {
+		t.Fatal("hostStackSpecs() error = nil, want the profile read error")
+	}
+}
+
 func TestWriteProfileCreatesYAMLAndUpdatesState(t *testing.T) {
 	project := t.TempDir()
 	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {

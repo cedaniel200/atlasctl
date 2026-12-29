@@ -114,8 +114,11 @@ func TestNoCommitsAllowsTheFirstCommit(t *testing.T) {
 	if code != 0 {
 		t.Errorf("exit code = %d, want 0: %s", code, output)
 	}
-	if !strings.Contains(output, "no commits yet") {
-		t.Errorf("output = %q, want a no-commits warning", output)
+	if strings.Contains(output, "Commit blocked") {
+		t.Errorf("output = %q, want the first commit allowed", output)
+	}
+	if !strings.Contains(output, "no base branch") {
+		t.Errorf("output = %q, want the warning that no base branch exists", output)
 	}
 }
 

@@ -30,6 +30,10 @@ import (
 // with -ldflags -X at release time; the default keeps local builds usable.
 var EngineVersion = "0.6.0"
 
+// saveStateFile is a seam for tests that need to exercise a failed write. The
+// production path is state.Save.
+var saveStateFile = state.Save
+
 // ErrNotConfigured reports a command that needs an adopted project.
 var ErrNotConfigured = errors.New("commands: project is not configured; run create or adopt first")
 
@@ -144,7 +148,7 @@ func Configure(request Request) (Result, error) {
 		if existing.Language.Agent == "" {
 			existing.Language.Agent = "en"
 		}
-		if err := state.Save(filepath.Join(request.Project, ".atlas", "state.json"), existing); err != nil {
+		if err := saveStateFile(filepath.Join(request.Project, ".atlas", "state.json"), existing); err != nil {
 			return Result{}, err
 		}
 		return Result{
@@ -307,7 +311,11 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 
 	var artifacts []plan.Generated
 	if strategy != nil {
-		artifacts, err = strategy.Artifacts(host.Input{Snapshot: selection.Snapshot, Bundles: selection.IDs, OptionalAgents: st.OptionalAgents, Stacks: hostStackSpecs(project, selection.Snapshot, st)})
+		stackSpecs, err := hostStackSpecs(project, selection.Snapshot, st)
+		if err != nil {
+			return Result{}, err
+		}
+		artifacts, err = strategy.Artifacts(host.Input{Snapshot: selection.Snapshot, Bundles: selection.IDs, OptionalAgents: st.OptionalAgents, Stacks: stackSpecs})
 		if err != nil {
 			return Result{}, err
 		}
@@ -393,6 +401,19 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	if !skipManifestWrite {
+		// The manifest is written before the state. If a later step fails, restore
+		// the previous manifest so seeded owned entries do not outlive the cleanup
+		// of their files.
+		defer func() {
+			if err == nil {
+				return
+			}
+			if restoreErr := restoreManifest(project, existingManifest); restoreErr != nil {
+				err = fmt.Errorf("%w; restoring the manifest also failed: %v", err, restoreErr)
+			}
+		}()
+	}
 
 	hookReport, err := hooks.Install(project)
 	if err != nil {
@@ -412,7 +433,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		return Result{}, err
 	}
 	statePath := filepath.Join(project, ".atlas", "state.json")
-	if err := state.Save(statePath, &st); err != nil {
+	if err := saveStateFile(statePath, &st); err != nil {
 		return Result{}, err
 	}
 
@@ -429,19 +450,23 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	}, nil
 }
 
-func hostStackSpecs(project string, snapshot *content.Snapshot, st state.State) []host.Stack {
+func hostStackSpecs(project string, snapshot *content.Snapshot, st state.State) ([]host.Stack, error) {
 	specs := make([]host.Stack, 0, len(st.Stacks))
 	for _, stack := range st.Stacks {
 		spec := host.Stack{
 			ID: stack.ID, Profile: stack.Profile,
 			Paths: append([]string(nil), stack.Paths...),
 		}
-		if loaded, ok, err := loadProfile(project, snapshot, stack.Profile); err == nil && ok {
+		loaded, ok, err := loadProfile(project, snapshot, stack.Profile)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			spec.Commands = loaded.Commands
 		}
 		specs = append(specs, spec)
 	}
-	return specs
+	return specs, nil
 }
 
 func manifestsMatch(existing, desired *state.Manifest, engineVersion string) bool {
@@ -483,7 +508,15 @@ func preview(planned *plan.Plan) *apply.Report {
 			}
 		}
 	}
+	report.Dropped = append(report.Dropped, planned.Dropped...)
 	return report
+}
+
+func restoreManifest(project string, existing *state.Manifest) error {
+	if existing == nil {
+		return fsutil.RemoveProjectFile(project, ".atlas/manifest.json")
+	}
+	return state.SaveManifest(filepath.Join(project, ".atlas", "manifest.json"), existing)
 }
 
 func acquireProjectLock(project string) (*projectlock.Lock, error) {
@@ -520,15 +553,37 @@ func loadExisting(project string) (*state.State, *state.Manifest, error) {
 	return existing, manifest, nil
 }
 
-func loadState(path string) (*state.State, error) {
+func loadExistingAny(project string) (*state.State, *state.Manifest, error) {
+	statePath := filepath.Join(project, ".atlas", "state.json")
+	existing, err := loadStateAny(statePath)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	manifestPath := filepath.Join(project, ".atlas", "manifest.json")
+	manifest, err := loadManifestAny(manifestPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	return existing, manifest, nil
+}
+
+func loadStateAny(path string) (*state.State, error) {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err
 	}
-	loaded, err := state.Load(path)
+	return state.Load(path)
+}
+
+func loadState(path string) (*state.State, error) {
+	loaded, err := loadStateAny(path)
 	if err != nil {
 		return nil, err
+	}
+	if loaded == nil {
+		return nil, nil
 	}
 	if loaded.SchemaVersion != state.SchemaVersion {
 		return nil, fmt.Errorf("commands: state schema %d requires atlasctl migrate", loaded.SchemaVersion)
@@ -536,15 +591,22 @@ func loadState(path string) (*state.State, error) {
 	return loaded, nil
 }
 
-func loadManifest(path string) (*state.Manifest, error) {
+func loadManifestAny(path string) (*state.Manifest, error) {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err
 	}
-	loaded, err := state.LoadManifest(path)
+	return state.LoadManifest(path)
+}
+
+func loadManifest(path string) (*state.Manifest, error) {
+	loaded, err := loadManifestAny(path)
 	if err != nil {
 		return nil, err
+	}
+	if loaded == nil {
+		return nil, nil
 	}
 	if loaded.SchemaVersion != state.SchemaVersion {
 		return nil, fmt.Errorf("commands: manifest schema %d requires atlasctl migrate", loaded.SchemaVersion)

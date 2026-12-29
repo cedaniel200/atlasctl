@@ -49,6 +49,9 @@ func runApply(options options, env Env, catalog i18n.Catalog) int {
 		if len(report.Preserved) > 0 {
 			fmt.Fprintln(env.Stdout, catalog.T(MsgApplyPreserved, map[string]string{"paths": strings.Join(report.Preserved, ", ")}))
 		}
+		if len(report.Dropped) > 0 {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDropped, map[string]string{"paths": strings.Join(report.Dropped, ", ")}))
+		}
 	}
 	return ExitOK
 }

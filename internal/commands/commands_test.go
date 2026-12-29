@@ -117,6 +117,29 @@ func TestCreateAppliesMinimumAndLeavesPending(t *testing.T) {
 	}
 }
 
+func TestCreateRestoresManifestWhenStateSaveFails(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	req := request(t, project, setup.Answers{
+		Host:   "opencode",
+		Stacks: []setup.StackAnswer{{ID: "go", Path: "."}},
+	})
+
+	previous := saveStateFile
+	saveStateFile = func(string, *state.State) error { return errors.New("disk full") }
+	defer func() { saveStateFile = previous }()
+
+	if _, err := Create(req); err == nil {
+		t.Fatal("Create() error = nil, want the state write failure")
+	}
+	if _, err := os.Stat(filepath.Join(project, ".atlas", "manifest.json")); !os.IsNotExist(err) {
+		t.Errorf("manifest survived the failed state write: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".atlas", "profiles", "go.yaml")); !os.IsNotExist(err) {
+		t.Errorf("seeded profile survived the failed state write: %v", err)
+	}
+}
+
 func TestCreateWithAllFlags(t *testing.T) {
 	project := t.TempDir()
 	writeProjectFile(t, project, "go.mod", "module example\n")

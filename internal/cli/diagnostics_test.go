@@ -303,6 +303,62 @@ func TestDoctorReportsStaleOverrideViaCLI(t *testing.T) {
 	}
 }
 
+func writeCLIV1Project(t *testing.T, project string) {
+	t.Helper()
+	writeCLIFile(t, project, ".atlas/state.json", `{
+  "bootstrap_version": 1,
+  "template_version": "0.4.0",
+  "status": "configured",
+  "host": "opencode",
+  "host_source": "env",
+  "language": {"user": "es", "agent": "en"},
+  "architecture": {"stance": "custom", "notes": ""},
+  "profile": "node-scripts",
+  "stacks": [{"id": "node-scripts"}],
+  "packs": [],
+  "optional_agents": [],
+  "preferences": {},
+  "docs": {"root": "docs"}
+}
+`)
+	writeCLIFile(t, project, ".atlas/manifest.json", `{
+  "template_version": "0.4.0",
+  "generated_at": "2026-11-22T01:45:29Z",
+  "files": {
+    "AGENTS.md": {"origin": "core", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ownership": "managed"}
+  }
+}
+`)
+	writeCLIFile(t, project, "AGENTS.md", "base\n")
+}
+
+func TestCheckReportsMigrationRequiredViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIV1Project(t, project)
+	out, errOut, code := runProject(t, project, "--lang", "es", "check")
+	if code != ExitFindings {
+		t.Fatalf("check exit code = %d, want %d: %s", code, ExitFindings, errOut)
+	}
+	if want := i18n.New(i18n.Spanish).T(MsgCheckMigrationRequired, nil); !strings.Contains(out, want) {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+}
+
+func TestDoctorReportsMigrationRequiredViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIV1Project(t, project)
+	out, errOut, code := runProject(t, project, "--lang", "es", "doctor")
+	if code != ExitOK {
+		t.Fatalf("doctor exit code = %d, want %d: %s", code, ExitOK, errOut)
+	}
+	catalog := i18n.New(i18n.Spanish)
+	for _, id := range []string{MsgDoctorMigrationRequired, MsgDoctorNextMigrate} {
+		if want := catalog.T(id, nil); !strings.Contains(out, want) {
+			t.Errorf("stdout = %q, want %q", out, want)
+		}
+	}
+}
+
 func TestDoctorExplainHostViaCLI(t *testing.T) {
 	project := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(project, ".claude"), 0o755); err != nil {

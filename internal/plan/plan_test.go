@@ -180,14 +180,17 @@ func TestBuildKeepsUntrackedDivergentBase(t *testing.T) {
 	}
 }
 
-func TestBuildNeverReadsOverridesOrOwned(t *testing.T) {
+func TestBuildPreservesOverridesAndOwnedWithoutComparingContent(t *testing.T) {
 	planned := buildPlan(t, Request{
 		Snapshot: snapshotWith(t, map[string]string{"AGENTS.md": "base nuevo\n"}),
 		Manifest: manifestWith(map[string]state.ManifestFile{
 			"AGENTS.md":               tracked(state.LayerOverrides, "base viejo\n"),
 			"docs/project-context.md": tracked(state.LayerOwned, "propio\n"),
 		}),
-		Reader: forbiddenReads(t),
+		Reader: diskWith(map[string]string{
+			"AGENTS.md":               "adoptado\n",
+			"docs/project-context.md": "propio\n",
+		}),
 	})
 
 	override := actionAt(t, planned, "AGENTS.md")
@@ -200,6 +203,50 @@ func TestBuildNeverReadsOverridesOrOwned(t *testing.T) {
 	}
 	if got, want := planned.Manifest.Files["AGENTS.md"].SHA256, content.Checksum([]byte("base viejo\n")); got != want {
 		t.Errorf("override sha256 = %q, want the base hash it was written on %q", got, want)
+	}
+	if len(planned.Dropped) != 0 {
+		t.Errorf("dropped = %v, want none for present files", planned.Dropped)
+	}
+}
+
+func TestBuildRestoresBaseForDeletedOverride(t *testing.T) {
+	planned := buildPlan(t, Request{
+		Snapshot: snapshotWith(t, map[string]string{"AGENTS.md": "base\n"}),
+		Manifest: manifestWith(map[string]state.ManifestFile{
+			"AGENTS.md": tracked(state.LayerOverrides, "base\n"),
+		}),
+		Reader: diskWith(nil),
+	})
+
+	action := actionAt(t, planned, "AGENTS.md")
+	if action.Kind != Create || action.Layer != state.LayerBase || string(action.Data) != "base\n" {
+		t.Errorf("action = %+v, want the base restored", action)
+	}
+	if entry := planned.Manifest.Files["AGENTS.md"]; entry.Layer != state.LayerBase {
+		t.Errorf("manifest entry = %+v, want base", entry)
+	}
+	if len(planned.Dropped) != 1 || planned.Dropped[0] != "AGENTS.md" {
+		t.Errorf("dropped = %v, want AGENTS.md", planned.Dropped)
+	}
+}
+
+func TestBuildDropsAbsentOwnedEntry(t *testing.T) {
+	planned := buildPlan(t, Request{
+		Snapshot: snapshotWith(t, nil),
+		Manifest: manifestWith(map[string]state.ManifestFile{
+			"docs/project-context.md": tracked(state.LayerOwned, "propio\n"),
+		}),
+		Reader: diskWith(nil),
+	})
+
+	if hasAction(planned, "docs/project-context.md") {
+		t.Error("an absent owned file should not produce an action")
+	}
+	if _, ok := planned.Manifest.Files["docs/project-context.md"]; ok {
+		t.Error("the owned entry was not dropped")
+	}
+	if len(planned.Dropped) != 1 || planned.Dropped[0] != "docs/project-context.md" {
+		t.Errorf("dropped = %v, want the owned entry", planned.Dropped)
 	}
 }
 

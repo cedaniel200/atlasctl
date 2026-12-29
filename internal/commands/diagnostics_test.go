@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cedaniel200/atlasctl/internal/content"
 	"github.com/cedaniel200/atlasctl/internal/hooks"
 	"github.com/cedaniel200/atlasctl/internal/setup"
 	"github.com/cedaniel200/atlasctl/internal/state"
@@ -491,6 +492,34 @@ func TestDoctorReportsStaleOverride(t *testing.T) {
 	}
 	if report.NextAction != "review" {
 		t.Errorf("next action = %q, want review for a stale override", report.NextAction)
+	}
+}
+
+func TestCheckAndDoctorReportMigrationRequired(t *testing.T) {
+	project := t.TempDir()
+	writeV1State(t, project, "configured", "docs")
+	writeV1Manifest(t, project, "0.4.0", map[string]v1File{
+		"AGENTS.md": {Origin: "core", SHA256: content.Checksum([]byte("base\n")), Ownership: "managed"},
+	})
+	writeProjectFile(t, project, "AGENTS.md", "base\n")
+
+	report, err := Check(CheckRequest{Project: project})
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if !report.MigrationRequired {
+		t.Error("check did not require migration")
+	}
+	if report.Recommendations == 0 {
+		t.Error("check did not recommend migration")
+	}
+
+	doctor, err := Doctor(DoctorRequest{Project: project, Getenv: emptyEnv})
+	if err != nil {
+		t.Fatalf("Doctor() error = %v", err)
+	}
+	if !doctor.MigrationRequired || doctor.NextAction != "migrate" {
+		t.Errorf("doctor = %+v, want migration required and next action migrate", doctor)
 	}
 }
 
