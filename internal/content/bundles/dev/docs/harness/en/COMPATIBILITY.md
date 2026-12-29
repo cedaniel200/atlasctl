@@ -38,7 +38,8 @@ hand; change the canonical prompt and apply again.
 Git hooks live in `.atlas/hooks/` and are wired through `core.hooksPath`. The engine reconciles the
 dispatcher on `apply`; `atlasctl doctor` reports the path state, dispatcher and `guards.d`.
 
-- A `core.hooksPath` owned by another tool is reported and never changed.
+- A `core.hooksPath` owned by another tool is reported and never changed; to chain it, your hook calls
+  `.atlas/hooks/pre-commit` at the end.
 - If the repository has no Git, hooks cannot be active; `doctor` says so.
 - No Node scripts are required.
 

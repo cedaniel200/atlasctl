@@ -43,6 +43,9 @@ cannot modify code. I can give a detailed report so you or the implementing agen
 
 ## Review guide
 
+**Pre-freeze review:** review the artifact package once before the human gate (`AGENTS.md § Change size
+and pre-freeze review`); on a change that does not touch code you review alone.
+
 1. **Spec compliance:** `AGENTS.md` rules and commands; every task in `tasks.md` implemented;
    `design.md` elements present; the decisions (`{{DECISIONS_PATH}}`) reflected in structure and dependencies.
 2. **Architecture and boundaries (critical):** declared layers respected, dependencies only in the

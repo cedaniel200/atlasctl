@@ -50,7 +50,8 @@ intencional a `overrides` o restaura la base. El contenido `generated` es del mo
   sobrescribir un perfil existente sin `--force`.
 - `atlasctl apply` reconcilia el despachador de hooks. `atlasctl doctor` informa de
   `core.hooksPath`, el despachador y `guards.d`; una ruta de hooks de otra herramienta se reporta y
-  nunca se cambia.
+  nunca se cambia. Para encadenarla, haz que tu hook (por ejemplo `.githooks/pre-commit`) llame a
+  `.atlas/hooks/pre-commit` al final.
 
 ## Qué no hace
 
