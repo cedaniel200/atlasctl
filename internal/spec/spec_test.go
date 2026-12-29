@@ -95,6 +95,27 @@ func TestResolveUnknownAdapterDoesNotWrite(t *testing.T) {
 	}
 }
 
+func TestFindOnPathUsesInjectedEnvironment(t *testing.T) {
+	directory := t.TempDir()
+	getenv := func(name string) string {
+		if name == "PATH" {
+			return directory
+		}
+		return ""
+	}
+	if _, ok := FindOnPath("openspec", getenv); ok {
+		t.Fatal("FindOnPath() found openspec in an empty PATH")
+	}
+	binary := filepath.Join(directory, "openspec")
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatalf("WriteFile(openspec) error = %v", err)
+	}
+	got, ok := FindOnPath("openspec", getenv)
+	if !ok || got != binary {
+		t.Errorf("FindOnPath() = (%q, %t), want (%q, true)", got, ok, binary)
+	}
+}
+
 func TestDetectSpecEngine(t *testing.T) {
 	empty := t.TempDir()
 	if got := Detect(empty); got.ID != noneID || got.Root != "" {

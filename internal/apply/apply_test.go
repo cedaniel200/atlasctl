@@ -638,6 +638,47 @@ func mustSymlink(t *testing.T, target, link string) {
 	}
 }
 
+func TestApplyRemovesEmptyParentDirsOfDeletedFilesWithinAllowedRoutes(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		".opencode/agents/old.md": "generated\n",
+		".git/old":                "git metadata\n",
+		"notes/keep.txt":          "adopter work\n",
+	})
+	planned := &plan.Plan{
+		Manifest: &state.Manifest{SchemaVersion: state.SchemaVersion, Files: map[string]state.ManifestFile{}},
+		Actions: []plan.Action{
+			{Path: ".opencode/agents/old.md", Kind: plan.Delete, Layer: state.LayerGenerated},
+			{Path: ".git/old", Kind: plan.Delete, Layer: state.LayerGenerated},
+		},
+	}
+
+	report, err := Apply(Request{
+		Root:          root,
+		Plan:          planned,
+		Allowed:       []string{".opencode/agents"},
+		Tracked:       []string{".opencode/agents/old.md", ".git/old"},
+		EngineVersion: "0.6.0",
+		GeneratedAt:   fixedTime,
+	})
+	if err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".opencode", "agents")); !os.IsNotExist(err) {
+		t.Errorf("empty allowed directory survived: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".opencode")); err != nil {
+		t.Errorf("unauthorized parent directory was removed: %v", err)
+	}
+	if info, err := os.Stat(filepath.Join(root, ".git")); err != nil || !info.IsDir() {
+		t.Errorf(".git directory was removed: %v", err)
+	}
+	if got := readTree(t, root)["notes/keep.txt"]; got != "adopter work\n" {
+		t.Errorf("unrelated file = %q, want it untouched", got)
+	}
+	assertPaths(t, report.Pruned, ".git/old", ".opencode/agents/old.md")
+}
+
 func TestApplyRemovesLegacyDirectoryWithDeclaredGeneratedFiles(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{".opencode/agent/old.md": "viejo\n"})

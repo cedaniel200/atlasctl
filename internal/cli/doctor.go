@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -13,8 +14,9 @@ import (
 )
 
 // runDoctor reports the project diagnosis. It exits 0 whenever the diagnosis
-// completes, even if it recommends an action; an unreadable state or manifest
-// is the only execution error.
+// completes, even if it recommends an action (such as installing a missing
+// external CLI on PATH); an unreadable state or manifest, or an invalid
+// declaration such as an unknown spec adapter, is an execution error.
 func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 	explain, snapshot, usageErr := parseDoctorArgs(options.args)
 	if usageErr != nil {
@@ -51,9 +53,7 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 			"engine": valueOrNone(catalog, report.State.EngineVersion),
 		}))
 		manifestLine(catalog, env, report)
-		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorBundleVersion, map[string]string{
-			"version": valueOrNone(catalog, report.BundleVersion),
-		}))
+		fmt.Fprintln(env.Stdout, bundleVersionLine(catalog, report))
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorMigrationRequired, nil))
 		fmt.Fprintln(env.Stdout, nextActionLine(catalog, report.NextAction))
 		return ExitOK
@@ -68,9 +68,7 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 		"engine": valueOrNone(catalog, report.State.EngineVersion),
 	}))
 	manifestLine(catalog, env, report)
-	fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorBundleVersion, map[string]string{
-		"version": valueOrNone(catalog, report.BundleVersion),
-	}))
+	fmt.Fprintln(env.Stdout, bundleVersionLine(catalog, report))
 	if report.VersionError != "" {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorVersionError, map[string]string{"error": report.VersionError}))
 	}
@@ -107,9 +105,10 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 			"path": report.Hooks.HooksPath,
 		}))
 	}
-	if report.Spec.Error != "" {
-		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorSpecError, map[string]string{"error": report.Spec.Error}))
-	} else if report.Spec.ID == "none" {
+	if report.Hooks.Repository && report.Hooks.PathState == hooks.PathForeign {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorHooksChain, nil))
+	}
+	if report.Spec.ID == "none" {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorSpecNone, nil))
 	} else {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorSpec, map[string]string{
@@ -233,9 +232,31 @@ func nextActionLine(catalog i18n.Catalog, action string) string {
 		return catalog.T(MsgDoctorNextReview, nil)
 	case "migrate":
 		return catalog.T(MsgDoctorNextMigrate, nil)
+	case "install-spec-cli":
+		return catalog.T(MsgDoctorNextSpecCLI, nil)
 	default:
 		return catalog.T(MsgDoctorNextNone, nil)
 	}
+}
+
+func bundleVersionLine(catalog i18n.Catalog, report commands.DoctorReport) string {
+	if len(report.BundleVersions) > 1 {
+		ids := make([]string, 0, len(report.BundleVersions))
+		for id := range report.BundleVersions {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		parts := make([]string, 0, len(ids))
+		for _, id := range ids {
+			parts = append(parts, id+" "+report.BundleVersions[id])
+		}
+		return catalog.T(MsgDoctorBundleVersions, map[string]string{
+			"versions": strings.Join(parts, ", "),
+		})
+	}
+	return catalog.T(MsgDoctorBundleVersion, map[string]string{
+		"version": valueOrNone(catalog, report.BundleVersion),
+	})
 }
 
 func yesNo(catalog i18n.Catalog, value bool) string {

@@ -11,6 +11,7 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/fsutil"
 	"github.com/cedaniel200/atlasctl/internal/plan"
 	"github.com/cedaniel200/atlasctl/internal/setup"
+	"github.com/cedaniel200/atlasctl/internal/spec"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
@@ -101,6 +102,9 @@ func WriteProfile(request ProfileWriteRequest) (ProfileWriteResult, error) {
 	}
 	if current == nil {
 		return ProfileWriteResult{}, ErrNotConfigured
+	}
+	if _, err := spec.Resolve(current.SpecEngine, request.Project); err != nil {
+		return ProfileWriteResult{}, err
 	}
 
 	var original []byte

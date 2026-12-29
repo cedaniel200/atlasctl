@@ -401,14 +401,16 @@ func (c Context) documentMapTable() string {
 		context = docs + "/project-context.md"
 	}
 	changesCell := "`N/A`"
+	evidenceOnlyCell := "`N/A`"
 	if changes != "" {
 		changesCell = "`" + changes + "/<change>/`"
+		evidenceOnlyCell = changesCell + " (evidence only; no proposal, specs or tasks)"
 	}
 	rows := []string{
 		"| Artifact | With a spec engine | Without a spec engine |",
 		"|---|---|---|",
 		"| Behavior specifications | `" + specs + "` | N/A — no specs directory |",
-		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | " + changesCell + " | " + changesCell + " |",
+		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | " + changesCell + " | " + evidenceOnlyCell + " |",
 		"| Durable decisions | `" + decisions + "` | `" + decisions + "` |",
 		"| Project context | `" + context + "` | `" + context + "` |",
 		"| Documentation | `" + docs + "` | `" + docs + "` |",

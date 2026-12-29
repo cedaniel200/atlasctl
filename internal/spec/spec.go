@@ -3,6 +3,10 @@ package spec
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
@@ -46,4 +50,45 @@ func Binary(adapter Adapter) string {
 		return "openspec"
 	}
 	return ""
+}
+
+// FindOnPath resolves binary against the PATH returned by getenv so callers
+// can check availability without touching or depending on the host process
+// environment. It never executes the binary.
+func FindOnPath(binary string, getenv func(string) string) (string, bool) {
+	if binary == "" || getenv == nil {
+		return "", false
+	}
+	names := []string{binary}
+	if runtime.GOOS == "windows" && filepath.Ext(binary) == "" {
+		extensions := getenv("PATHEXT")
+		if extensions == "" {
+			extensions = ".COM;.EXE;.BAT;.CMD"
+		}
+		names = names[:0]
+		for _, extension := range strings.Split(extensions, ";") {
+			if extension != "" {
+				names = append(names, binary+extension)
+			}
+		}
+	}
+	for _, directory := range filepath.SplitList(getenv("PATH")) {
+		if directory == "" {
+			directory = "."
+		}
+		for _, name := range names {
+			candidate := filepath.Join(directory, name)
+			info, err := os.Stat(candidate)
+			if err != nil || info.IsDir() {
+				continue
+			}
+			if runtime.GOOS == "windows" {
+				return candidate, true
+			}
+			if info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+				return candidate, true
+			}
+		}
+	}
+	return "", false
 }

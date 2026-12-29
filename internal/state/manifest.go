@@ -25,12 +25,15 @@ const (
 )
 
 // Manifest is the file inventory stored in .atlas/manifest.json.
+// BundleVersions records the version of each active bundle the files came
+// from; older manifests without it still load.
 type Manifest struct {
-	SchemaVersion int                     `json:"schema_version"`
-	EngineVersion string                  `json:"engine_version"`
-	GeneratedAt   time.Time               `json:"generated_at"`
-	Bundles       []string                `json:"bundles"`
-	Files         map[string]ManifestFile `json:"files"`
+	SchemaVersion  int                     `json:"schema_version"`
+	EngineVersion  string                  `json:"engine_version"`
+	GeneratedAt    time.Time               `json:"generated_at"`
+	Bundles        []string                `json:"bundles"`
+	BundleVersions map[string]string       `json:"bundle_versions,omitempty"`
+	Files          map[string]ManifestFile `json:"files"`
 }
 
 // ManifestFile records the bundle, origin, layer and expected content hash of a

@@ -321,7 +321,7 @@ func TestApplyResolvesLayoutPlaceholders(t *testing.T) {
 		"specs=openspec/specs",
 		"changes=openspec/changes",
 		"| Behavior specifications | `openspec/specs` | N/A — no specs directory |",
-		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | `openspec/changes/<change>/` | `openspec/changes/<change>/` |",
+		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | `openspec/changes/<change>/` | `openspec/changes/<change>/` (evidence only; no proposal, specs or tasks) |",
 	} {
 		if !strings.Contains(agents, want) {
 			t.Errorf("AGENTS.md = %q, want %q", agents, want)

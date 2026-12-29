@@ -39,6 +39,19 @@ func runProjectInteractive(t *testing.T, project, input string, args ...string) 
 	return out.String(), errOut.String(), code
 }
 
+func runProjectEnv(t *testing.T, project string, environment map[string]string, args ...string) (string, string, int) {
+	t.Helper()
+	args = withTestSnapshot(t, args)
+	var out, errOut bytes.Buffer
+	code := Run(args, Env{
+		Getenv:  func(key string) string { return environment[key] },
+		Stdout:  &out,
+		Stderr:  &errOut,
+		Project: project,
+	})
+	return out.String(), errOut.String(), code
+}
+
 // testCLISnapshot writes the placeholder-free bundle used by the facade tests.
 // The real bundle has its own integration guarantee; these tests cover the CLI.
 func testCLISnapshot(t *testing.T) string {

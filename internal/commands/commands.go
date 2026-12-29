@@ -118,6 +118,9 @@ func Adopt(request Request) (Result, error) {
 		return Result{}, err
 	}
 	if existing != nil {
+		if _, err := spec.Resolve(existing.SpecEngine, request.Project); err != nil {
+			return Result{}, err
+		}
 		return Result{
 			State:          *existing,
 			Pending:        existing.Setup.Pending,
@@ -401,6 +404,8 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	versions := bundleVersions(selection.Snapshot)
+	planned.Manifest.BundleVersions = versions
 	strandedContext := strandedProjectContext(planned.Manifest, st.Layout.Docs)
 	skipManifestWrite := existingManifest != nil && manifestsMatch(existingManifest, planned.Manifest, EngineVersion)
 	if dryRun {
@@ -463,6 +468,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	st.EngineVersion = EngineVersion
 	st.Bundles = selection.IDs
 	st.Content.BundleVersion = primaryVersion(selection.Snapshot)
+	st.Content.BundleVersions = versions
 	st.Hooks.Installed = hookReport.Active
 	if st.MaxParallel == "" {
 		st.MaxParallel = state.MaxParallelAuto
@@ -548,6 +554,9 @@ func manifestsMatch(existing, desired *state.Manifest, engineVersion string) boo
 		return false
 	}
 	if !reflect.DeepEqual(existing.Bundles, desired.Bundles) || len(existing.Files) != len(desired.Files) {
+		return false
+	}
+	if !reflect.DeepEqual(existing.BundleVersions, desired.BundleVersions) {
 		return false
 	}
 	for path, entry := range desired.Files {
@@ -802,6 +811,17 @@ func primaryVersion(snapshot *content.Snapshot) string {
 		return ""
 	}
 	return bundles[0].Version
+}
+
+// bundleVersions maps every active bundle to its version so multi-bundle
+// selections keep all of them in state and manifest.
+func bundleVersions(snapshot *content.Snapshot) map[string]string {
+	bundles := snapshot.Bundles()
+	versions := make(map[string]string, len(bundles))
+	for _, bundle := range bundles {
+		versions[bundle.ID] = bundle.Version
+	}
+	return versions
 }
 
 func layoutState(layout spec.Layout) state.Layout {
