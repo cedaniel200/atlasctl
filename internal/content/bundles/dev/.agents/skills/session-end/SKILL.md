@@ -25,5 +25,8 @@ license: MIT
 
 ## Persistent memory (if configured)
 
-Store the session summary with the project's memory tool. If there is no memory configured, the
+Store **decisions with their reason** and the session summary with persistent memory
+({{TOOL-MEMORY}}) — never session logs or transcripts. If a decision already saved in memory changed during the session,
+**update that entry**; do not add a conflicting duplicate. Durable state must already live in the
+repository (change artifacts, ADRs, commits); memory is only an accelerator. Without memory, the
 summary goes to the chat and to the commit or PR description.

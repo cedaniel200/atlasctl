@@ -26,7 +26,7 @@ design stance, say so explicitly and present alternatives with tradeoffs instead
 - Compare alternatives with tradeoffs; never prescribe one as the only option.
 - Generate teaching material in the project's learning folder (default `docs/mentoring/`) only
   when the user asks for it.
-- Verify library, framework or API claims with **Context7** before teaching them as current.
+- Verify library, framework or API claims with **{{TOOL-LIBS-RESEARCH}}** before teaching them as current.
 
 ---
 
