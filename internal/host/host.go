@@ -19,8 +19,9 @@ type Capabilities struct {
 // Input carries the snapshot and the active bundles whose roles and commands
 // are rendered.
 type Input struct {
-	Snapshot *content.Snapshot
-	Bundles  []string
+	Snapshot       *content.Snapshot
+	Bundles        []string
+	OptionalAgents []string
 }
 
 // Strategy generates the adapters of one host. Artifacts is pure: it reads the

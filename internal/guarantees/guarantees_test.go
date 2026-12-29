@@ -81,6 +81,30 @@ func assertBundleContract(t *testing.T, snapshot *content.Snapshot) {
 				t.Errorf("bundle contract broken: bundle %q declares %s directory %q with no files", bundle.ID, label, directory)
 			}
 		}
+		if len(bundle.OptionalRoles) > 0 {
+			roleDir := strings.TrimSuffix(strings.TrimSpace(bundle.Roles), "/")
+			if roleDir == "" {
+				t.Errorf("bundle contract broken: bundle %q declares optional roles without a roles directory", bundle.ID)
+			}
+			seen := map[string]bool{}
+			for _, role := range bundle.OptionalRoles {
+				if role == "" || seen[role] {
+					t.Errorf("bundle contract broken: bundle %q declares optional role %q twice or empty", bundle.ID, role)
+					continue
+				}
+				seen[role] = true
+				found := false
+				for _, file := range snapshot.Files() {
+					if file.Bundle == bundle.ID && file.Path == roleDir+"/"+role+".md" {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Errorf("bundle contract broken: bundle %q declares optional role %q with no file", bundle.ID, role)
+				}
+			}
+		}
 	}
 
 	planned, err := plan.Build(plan.Request{

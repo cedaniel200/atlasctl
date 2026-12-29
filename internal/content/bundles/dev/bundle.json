@@ -2,5 +2,9 @@
   "id": "dev",
   "version": "0.6.0",
   "requires": [],
-  "roles": ".atlas/agents"
+  "roles": ".atlas/agents",
+  "optional_roles": [
+    "mentor",
+    "business-strategist"
+  ]
 }

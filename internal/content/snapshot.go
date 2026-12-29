@@ -32,11 +32,12 @@ var (
 // Commands are bundle-relative directories with source material: host adapters
 // are generated from them, so they are never published as project files.
 type Bundle struct {
-	ID       string   `json:"id"`
-	Version  string   `json:"version"`
-	Requires []string `json:"requires"`
-	Roles    string   `json:"roles,omitempty"`
-	Commands string   `json:"commands,omitempty"`
+	ID            string   `json:"id"`
+	Version       string   `json:"version"`
+	Requires      []string `json:"requires"`
+	Roles         string   `json:"roles,omitempty"`
+	Commands      string   `json:"commands,omitempty"`
+	OptionalRoles []string `json:"optional_roles,omitempty"`
 }
 
 // File is a file published by a bundle. Path is relative to the bundle root and
