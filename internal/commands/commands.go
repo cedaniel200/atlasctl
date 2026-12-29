@@ -409,6 +409,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 			Plan:       planned,
 			Allowed:    allowed,
 			RemoveDirs: transition.LegacyDirs,
+			Tracked:    manifestPaths(manifest),
 		}); err != nil {
 			return Result{}, err
 		}
@@ -431,6 +432,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		Plan:              planned,
 		Allowed:           allowed,
 		RemoveDirs:        transition.LegacyDirs,
+		Tracked:           manifestPaths(manifest),
 		EngineVersion:     EngineVersion,
 		GeneratedAt:       time.Now().UTC(),
 		SkipManifestWrite: skipManifestWrite,
@@ -486,6 +488,19 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		ProfileSeeds:    profileSeeds,
 		ConfigNotes:     configNotes,
 	}, nil
+}
+
+// manifestPaths lists the paths recorded in a manifest so apply can delete an
+// orphan that a legacy host route no longer authorizes.
+func manifestPaths(manifest *state.Manifest) []string {
+	if manifest == nil {
+		return nil
+	}
+	paths := make([]string, 0, len(manifest.Files))
+	for filePath := range manifest.Files {
+		paths = append(paths, filePath)
+	}
+	return paths
 }
 
 func requireStackProfiles(project string, snapshot *content.Snapshot, stacks state.Stacks) error {
