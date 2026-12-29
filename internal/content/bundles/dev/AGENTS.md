@@ -6,7 +6,7 @@
 > If the user says **"configure this project"**, **"run the initial setup"** or any equivalent,
 > use `atlasctl configure` (or `create`/`adopt` when the project has no engine state).
 >
-> The source of truth for behavior is `openspec/specs/` and `adr/`.
+> The source of truth for behavior is the specifications (`{{SPECS_PATH}}`) and the in-force decisions (`{{DECISIONS_PATH}}`).
 
 ---
 
@@ -52,7 +52,7 @@
 **Boundaries and dependency direction:** {{ARCHITECTURE_NOTES}}
 
 - No agent imposes an architecture different from the one declared here.
-- Durable decisions are recorded in `adr/` and are immutable once accepted.
+- Durable decisions are recorded in `{{DECISIONS_PATH}}` (when the project declares one) and are immutable once accepted.
 - If an implementation contradicts a current ADR, the agent stops and asks.
 
 ---
@@ -94,7 +94,7 @@
 {{PROJECT_STRUCTURE}}
 ```
 
-Each change lives in `openspec/changes/<change>/` and is worked on in its branch or worktree.
+Each change lives in `{{CHANGES_PATH}}/<change>/` and is worked on in its branch or worktree.
 
 ---
 
@@ -104,7 +104,7 @@ Each change lives in `openspec/changes/<change>/` and is worked on in its branch
 
 In addition:
 
-- `openspec/specs/` and `adr/` are not modified from implementation.
+- `{{SPECS_PATH}}` and `{{DECISIONS_PATH}}` are not modified from implementation.
 - Secrets, credentials and real data are never committed.
 - External dependencies are not added without justification in `design.md` or an approved ADR.
 
@@ -137,7 +137,7 @@ approval or a role.
 | Orchestration | `{{ORCHESTRATION_POLICY}}` | `orchestrated` (default) or `manual` |
 | CRAP threshold | `{{CRAP_THRESHOLD}}` | integer per method (default `6`) |
 | Persistent memory | `{{MEMORY}}` | a tool from the `TOOL-MEMORY` slot or `none` |
-| Documentation | `docs/functional`, `docs/architecture`, `docs/api`, `docs/guides` | English folder names; content in `language.user` |
+| Documentation | `{{DOCS_PATH}}/functional`, `{{DOCS_PATH}}/architecture`, `{{DOCS_PATH}}/api`, `{{DOCS_PATH}}/guides` | English folder names; content in `language.user` |
 
 **Invariant:** `archive` and `sync` always require explicit approval, whatever the preference.
 
@@ -166,7 +166,7 @@ Codex has no subagents: roles are emulated with this file and the role announcem
 **Optional roles** (declared in `bundle.json` as `optional_roles`, activated in `state.optional_agents`): `mentor`
 (agnostic teaching of the project's concepts and patterns, code explanation and learning material) and
 `business-strategist` (business model, value proposition, segments, pricing and channels in
-`docs/business/`). They are not part of the delivery cycle: they are invoked when needed.
+`{{DOCS_PATH}}/business/`). They are not part of the delivery cycle: they are invoked when needed.
 
 ---
 
@@ -218,9 +218,9 @@ In `manual` mode, the user invokes each phase; the `analyst` checks that no gate
   moving existing changes. The pre-commit guard is a second line, not the first.
 - **Incremental commits**: one logical change = one commit (see `conventional-commits`).
 - **Role byline** in agent commits: `By <role>.` at the end of the body.
-- **Code comments**: reference ADRs (`adr/NNNN-...`) or functional documentation, **never**
-  `openspec/` specs, roadmaps or other projects. If no ADR anchors the decision, the comment is
-  self-contained: decision and reason.
+- **Code comments**: reference ADRs (`{{DECISIONS_PATH}}/NNNN-...`) or functional documentation,
+  **never** specs (`{{SPECS_PATH}}`), roadmaps or other projects. If no ADR anchors the decision, the
+  comment is self-contained: decision and reason.
 - **Quality**: 0 lint violations in the touched files (pre-existing ones are fixed);
   CRAP ≤ `{{CRAP_THRESHOLD}}` per method.
 - **Quality gates are signals, not targets**: metrics are not manipulated; lines are not deleted,
@@ -279,7 +279,7 @@ Pack skills (`.atlas/packs/`) only exist when the pack is activated.
 ## Extending
 
 - **Agent procedure** (skills, agents, stacks, profiles, packs, minimize): [`.atlas/docs/en/extending.md`](.atlas/docs/en/extending.md). Follow it when the user asks.
-- Project-specific context: [`docs/project-context.md`](docs/project-context.md).
+- Project-specific context: `{{CONTEXT_PATH}}`.
 
 ## Placeholders
 
@@ -308,22 +308,12 @@ placeholder is never left unresolved.
 
 ## Document map
 
-| For | Where |
+{{DOCUMENT_MAP_TABLE}}
+
+| Other | Where |
 |---|---|
-| Behavior specifications | `openspec/specs/` |
-| Active change | `openspec/changes/<change>/` |
-| Architectural decisions | `adr/` |
-| Functional documentation (Use Cases) | `docs/functional/` |
-| Architecture and C4 | `docs/architecture/` |
-| API contracts | `docs/api/` |
-| Development guides | `docs/guides/` |
-| Preliminary QA inventory | `openspec/changes/<change>/qa-scenarios.md` |
-| QA reports | `openspec/changes/<change>/qa-report-*.md` |
-| Review reports | `openspec/changes/<change>/reviewer-report-*.md` |
-| Harness guides | `docs/harness/es/` · `docs/harness/en/` |
-| Project-specific context | `docs/project-context.md` (owned) |
 | Optional packs | `.atlas/packs/README.md` |
-| Project state | `.atlas/state.json` (identity, host, language, layout, profile, bundles) |
+| Project state | `.atlas/state.json` (identity, host, language, layout, profile, bundles, tools) |
 | Applied files and layers | `.atlas/manifest.json` (engine-owned) |
 
 ---

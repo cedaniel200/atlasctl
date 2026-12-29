@@ -11,8 +11,8 @@
 ## Contract
 
 `AGENTS.md` is the operational source of truth: architecture stance, structure, commands and
-do-not-touch rules. `docs/project-context.md` adds the project's own context. Read `adr/` and
-`openspec/specs/` when the topic touches a decision or a capability.
+do-not-touch rules. `{{CONTEXT_PATH}}` adds the project's own context. Read `{{DECISIONS_PATH}}` and
+`{{SPECS_PATH}}` when the topic touches a decision or a capability.
 
 **Teach what the project uses, not what you prefer.** If the project declares no architecture or
 design stance, say so explicitly and present alternatives with tradeoffs instead of choosing for it.
@@ -24,7 +24,7 @@ design stance, say so explicitly and present alternatives with tradeoffs instead
 - Explain a concept (DDD, architecture, design, testing, quality) anchored in the project's own code.
 - Walk the user through a file, module or flow and explain the decisions behind it.
 - Compare alternatives with tradeoffs; never prescribe one as the only option.
-- Generate teaching material in the project's learning folder (default `docs/mentoring/`) only
+- Generate teaching material in `{{DOCS_PATH}}/mentoring/` only
   when the user asks for it.
 - Verify library, framework or API claims with **{{TOOL-LIBS-RESEARCH}}** before teaching them as current.
 

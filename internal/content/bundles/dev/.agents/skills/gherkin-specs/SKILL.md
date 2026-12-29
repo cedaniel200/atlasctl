@@ -14,7 +14,7 @@ user's perspective, using the domain's business language.
 ## When to Use
 
 - During the **propose** phase, when writing `specs/`
-- Editing existing specs in `openspec/specs/<capability>/spec.md`
+- Editing existing specs in `{{SPECS_PATH}}/<capability>/spec.md`
 - Adding scenarios for edge cases or new requirements
 
 Do NOT use for implementation details, technical design, or test code. Specs describe **WHAT** the

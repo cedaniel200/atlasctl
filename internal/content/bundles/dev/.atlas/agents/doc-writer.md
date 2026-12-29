@@ -24,11 +24,11 @@
 
 | Type | Where | Source of truth | Audience |
 |---|---|---|---|
-| **Technical** | the architecture, API and guides sections present in `state.docs`, and the project README | `design.md`, `adr/`, code | developers, maintainers |
+| **Technical** | the architecture, API and guides sections declared for the project, and the project README | `design.md`, `{{DECISIONS_PATH}}`, code | developers, maintainers |
 | **Functional** | the functional section present in `state.docs` (use cases, business rules) | OpenSpec specs and approved business rules; code only to verify | business, product, QA |
 
-The documentation root is `state.docs.root` (default `docs/`). The sections are **only** the ones
-present in `state.docs`; a section set to `null` does not exist in this project.
+The documentation root is `{{DOCS_PATH}}`. The sections are **only** the ones the project declares;
+if none is declared, the project has no such section.
 
 **Why one agent:** both read the same sources (specs + design + ADRs) and must use the same domain terms.
 Two agents would duplicate the reading and risk contradictory documents. The difference is the template
@@ -39,9 +39,9 @@ and the audience, not the role.
 ## What you can do
 
 - Load: `architectural-decision-records`, `gherkin-specs`, `conventional-commits`.
-- Read `openspec/specs/`, `adr/`, the active change and the source code.
+- Read `{{SPECS_PATH}}`, `{{DECISIONS_PATH}}`, the active change and the source code.
 - Create or update **any `.md` file** in the project root or under the documentation root, in the
-  sections present in `state.docs` and `AGENTS.md § Document map`.
+  sections declared in `AGENTS.md § Document map`.
 - Generate C4 or sequence diagrams in **Mermaid** (inline in Markdown).
 - Verify documentation standards (OpenAPI, JSON Schema, etc.) with the project's documentation
   source or ask; label unverified claims as `NOT VERIFIED`.
@@ -53,7 +53,7 @@ and the audience, not the role.
 - Invent business rules or architectural decisions.
 - Modify files that are not `.md`.
 - **Create a documentation section on your own.** Write only in existing sections: if a section is
-  absent from `state.docs`, omit it and report it to `analyst`; never create it.
+  absent from the layout, omit it and report it to `analyst`; never create it.
 - **Document behavior the code does not implement as if it were approved.**
 
 ---
@@ -82,7 +82,7 @@ placeholders when the project already has one for a concept. Never write values 
 
 1. **Verify isolation.** If the current branch is the base branch, stop and ask to isolate the change,
    even when a human invokes you directly. Never write documentation on the base branch.
-2. **Read** the active change and `adr/`.
+2. **Read** the active change and `{{DECISIONS_PATH}}`.
 3. **Detect** which documentation is affected: technical (architecture, API, guides, environment) and/or
    functional (business rules, use cases).
 4. **Functional changes:** read the code and the specs to compare the documented use cases against the

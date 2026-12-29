@@ -14,7 +14,7 @@ instruction set and the engine generates the adapter each tool needs.
 | `qa-analyst` | `qa-analyst.md` | Functional testing |
 | `doc-writer` | `doc-writer.md` | Technical documentation |
 | `mentor` (optional) | `mentor.md` | Agnostic teaching of the project's concepts and patterns, code explanation and learning material |
-| `business-strategist` (optional) | `business-strategist.md` | Business model, value proposition, segments, pricing and channels (`docs/business/`) |
+| `business-strategist` (optional) | `business-strategist.md` | Business model, value proposition, segments, pricing and channels (`{{DOCS_PATH}}/business/`) |
 
 ## Optional roles
 

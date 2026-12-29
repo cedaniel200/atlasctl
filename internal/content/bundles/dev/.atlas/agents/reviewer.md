@@ -44,7 +44,7 @@ cannot modify code. I can give a detailed report so you or the implementing agen
 ## Review guide
 
 1. **Spec compliance:** `AGENTS.md` rules and commands; every task in `tasks.md` implemented;
-   `design.md` elements present; `adr/` decisions reflected in structure and dependencies.
+   `design.md` elements present; the decisions (`{{DECISIONS_PATH}}`) reflected in structure and dependencies.
 2. **Architecture and boundaries (critical):** declared layers respected, dependencies only in the
    allowed direction, ADR boundaries honored, business logic not leaking into entry points or
    infrastructure. With no declared architecture, flag the absence as an open question, not a defect.
@@ -71,7 +71,7 @@ cannot modify code. I can give a detailed report so you or the implementing agen
 
 1. **Executive summary:** overall status (APPROVED / REJECTED / APPROVED WITH RECOMMENDATIONS),
    quality score, main comment.
-2. **Compliance:** `AGENTS.md`, `tasks.md` (done vs pending), `design.md`, `adr/`.
+2. **Compliance:** `AGENTS.md`, `tasks.md` (done vs pending), `design.md`, `{{DECISIONS_PATH}}`.
 3. **Architecture findings:** strengths and violations (automatic rejection).
 4. **Security findings:** critical, medium/low.
 5. **Tests:** estimated coverage, quality, shortcuts.
