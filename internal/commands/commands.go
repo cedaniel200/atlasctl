@@ -32,8 +32,19 @@ var EngineVersion = "0.6.0"
 var ErrNotConfigured = errors.New("commands: project is not configured; run create or adopt first")
 
 // contentRoutes are the project routes the engine may materialize outside
-// .atlas/ and the host routes: the shared contract and the canonical skills.
-var contentRoutes = []string{"AGENTS.md", ".agents/skills"}
+// .atlas/ and the host routes: the shared contract, the canonical skills, the
+// legal notices, the harness guides and the owned project-context seed.
+var contentRoutes = []string{
+	"AGENTS.md",
+	".agents/skills",
+	"LICENSE",
+	"SECURITY.md",
+	"SECURITY.es.md",
+	"THIRD-PARTY-NOTICES.md",
+	"THIRD-PARTY-NOTICES.es.md",
+	"docs/harness",
+	"docs/project-context.md",
+}
 
 // Request is the input of create, adopt or configure.
 type Request struct {
@@ -68,11 +79,12 @@ type Result struct {
 	DryRun         bool
 	Report         *apply.Report
 	Hooks          hooks.Report
+	ProjectContext string
 }
 
 // Create resolves the initial configuration and materializes the minimum.
 func Create(request Request) (Result, error) {
-	return run(request)
+	return run(request, true)
 }
 
 // Adopt adds the harness to an existing project without moving its files. An
@@ -91,7 +103,7 @@ func Adopt(request Request) (Result, error) {
 			AlreadyAdopted: true,
 		}, nil
 	}
-	return run(request)
+	return run(request, true)
 }
 
 // Configure updates an adopted project without rewriting owned or override
@@ -104,7 +116,7 @@ func Configure(request Request) (Result, error) {
 	if existing == nil {
 		return Result{}, ErrNotConfigured
 	}
-	return run(request)
+	return run(request, false)
 }
 
 // Apply updates an adopted project with the existing state and manifest. It
@@ -146,10 +158,10 @@ func Apply(request ApplyRequest) (Result, error) {
 	if len(bundles) == 0 && request.Preset == "" {
 		bundles = []string{setup.DefaultBundle}
 	}
-	return deploy(request.Project, request.Snapshot, existing, manifest, st, strategy, bundles, request.Preset, request.Prune, request.DryRun)
+	return deploy(request.Project, request.Snapshot, existing, manifest, st, strategy, bundles, request.Preset, request.Prune, request.DryRun, false)
 }
 
-func run(request Request) (Result, error) {
+func run(request Request, seedOwned bool) (Result, error) {
 	if request.Project == "" {
 		return Result{}, errors.New("commands: project root is required")
 	}
@@ -172,10 +184,13 @@ func run(request Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false)
+	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false, seedOwned)
 }
 
-func deploy(project, snapshotPath string, existing *state.State, manifest *state.Manifest, st state.State, strategy host.Strategy, bundles []string, preset string, prune, dryRun bool) (Result, error) {
+func deploy(project, snapshotPath string, existing *state.State, manifest *state.Manifest, st state.State, strategy host.Strategy, bundles []string, preset string, prune, dryRun, seedOwned bool) (Result, error) {
+	if st.Architecture.Stance == "" {
+		st.Architecture.Stance = "custom"
+	}
 	if _, err := spec.Resolve(st.SpecEngine, project); err != nil {
 		return Result{}, err
 	}
@@ -197,6 +212,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	owned, projectContext := ownedContent(project, selection.Snapshot, seedOwned)
 
 	var artifacts []plan.Generated
 	if strategy != nil {
@@ -238,6 +254,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		Reader:    fsutil.RootReader{Root: project},
 		Modes:     fsutil.RootModes{Root: project},
 		Generated: artifacts,
+		Owned:     owned,
 		Options: plan.Options{
 			Prune:          prune,
 			SpecEngineRoot: st.SpecEngine.Root,
@@ -258,11 +275,12 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 			return Result{}, err
 		}
 		return Result{
-			State:    st,
-			Pending:  st.Setup.Pending,
-			Complete: st.Setup.Complete,
-			DryRun:   true,
-			Report:   preview(planned),
+			State:          st,
+			Pending:        st.Setup.Pending,
+			Complete:       st.Setup.Complete,
+			DryRun:         true,
+			Report:         preview(planned),
+			ProjectContext: projectContext,
 		}, nil
 	}
 
@@ -292,9 +310,6 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if st.MaxParallel == "" {
 		st.MaxParallel = state.MaxParallelAuto
 	}
-	if st.Architecture.Stance == "" {
-		st.Architecture.Stance = "custom"
-	}
 
 	if err := fsutil.CheckNoSymlinks(project, ".atlas/state.json"); err != nil {
 		return Result{}, err
@@ -305,11 +320,12 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	}
 
 	return Result{
-		State:    st,
-		Pending:  st.Setup.Pending,
-		Complete: st.Setup.Complete,
-		Report:   report,
-		Hooks:    hookReport,
+		State:          st,
+		Pending:        st.Setup.Pending,
+		Complete:       st.Setup.Complete,
+		Report:         report,
+		Hooks:          hookReport,
+		ProjectContext: projectContext,
 	}, nil
 }
 

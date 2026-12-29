@@ -59,6 +59,17 @@ type Conflict struct {
 	Bundles []string
 }
 
+// Owned is a file seeded as adopter-owned content. It is written only when
+// Seed is set and the file is absent; otherwise the file and its manifest entry
+// are preserved.
+type Owned struct {
+	Path   string
+	Bundle string
+	Origin string
+	Data   []byte
+	Seed   bool
+}
+
 // Generated is a file a host derives from the state, such as a role adapter.
 // Hosts provide these; the planner treats them as generated content.
 type Generated struct {
@@ -98,6 +109,7 @@ type Request struct {
 	Reader    classify.Reader
 	Modes     ModeReader
 	Generated []Generated
+	Owned     []Owned
 	Options   Options
 }
 
@@ -127,7 +139,11 @@ func Build(request Request) (*Plan, error) {
 		return nil, errors.New("plan: nil reader")
 	}
 
-	desired, conflicts := desiredFiles(request.Snapshot, request.Generated)
+	ownedPaths := make(map[string]Owned, len(request.Owned))
+	for _, owned := range request.Owned {
+		ownedPaths[owned.Path] = owned
+	}
+	desired, conflicts := desiredFiles(request.Snapshot, request.Generated, ownedPaths)
 	manifestFiles := map[string]state.ManifestFile{}
 	if request.Manifest != nil {
 		manifestFiles = request.Manifest.Files
@@ -156,6 +172,9 @@ func Build(request Request) (*Plan, error) {
 	exclusions := newExclusions(request.Options)
 
 	for _, filePath := range paths {
+		if _, owned := ownedPaths[filePath]; owned {
+			continue
+		}
 		entry, tracked := manifestFiles[filePath]
 		if conflicted[filePath] {
 			if tracked {
@@ -187,7 +206,62 @@ func Build(request Request) (*Plan, error) {
 			planned.Manifest.Files[filePath] = newEntry
 		}
 	}
+	for _, owned := range request.Owned {
+		action, entry, include, err := decideOwned(owned, manifestFiles[owned.Path], request.Reader)
+		if err != nil {
+			return nil, err
+		}
+		if action.Path != "" {
+			planned.Actions = append(planned.Actions, action)
+		}
+		if include {
+			planned.Manifest.Files[owned.Path] = entry
+		}
+	}
 	return planned, nil
+}
+
+func decideOwned(owned Owned, entry state.ManifestFile, reader classify.Reader) (Action, state.ManifestFile, bool, error) {
+	existing, err := reader.Read(owned.Path)
+	absent := errors.Is(err, fs.ErrNotExist)
+	if err != nil && !absent {
+		return Action{}, state.ManifestFile{}, false, fmt.Errorf("plan: read %q: %w", owned.Path, err)
+	}
+	tracked := entry.Layer != ""
+	template := state.ManifestFile{
+		Bundle: owned.Bundle, Origin: owned.Origin, Layer: state.LayerOwned,
+		SHA256: content.Checksum(owned.Data),
+	}
+	switch {
+	case tracked && entry.Layer == state.LayerOwned:
+		if absent && owned.Seed {
+			return Action{Path: owned.Path, Kind: Create, Layer: state.LayerOwned, Data: owned.Data}, template, true, nil
+		}
+		// Owned content is never overwritten, pruned or re-hashed by apply.
+		return Action{Path: owned.Path, Kind: Keep, Layer: state.LayerOwned}, entry, true, nil
+	case tracked:
+		if absent {
+			if owned.Seed {
+				return Action{Path: owned.Path, Kind: Create, Layer: state.LayerOwned, Data: owned.Data}, template, true, nil
+			}
+			return Action{Path: owned.Path, Kind: Keep, Layer: state.LayerOwned}, entry, true, nil
+		}
+		preserved := template
+		preserved.SHA256 = content.Checksum(existing)
+		return Action{Path: owned.Path, Kind: Keep, Layer: state.LayerOwned}, preserved, true, nil
+	case absent:
+		if owned.Seed {
+			return Action{Path: owned.Path, Kind: Create, Layer: state.LayerOwned, Data: owned.Data}, template, true, nil
+		}
+		return Action{}, state.ManifestFile{}, false, nil
+	default: // present and untracked
+		if !owned.Seed {
+			return Action{}, state.ManifestFile{}, false, nil
+		}
+		preserved := template
+		preserved.SHA256 = content.Checksum(existing)
+		return Action{Path: owned.Path, Kind: Keep, Layer: state.LayerOwned}, preserved, true, nil
+	}
 }
 
 // probeManifest selects the files whose disk content matters and the paths that
@@ -346,7 +420,7 @@ func decideOrphan(filePath string, entry state.ManifestFile, probe classify.File
 	}
 }
 
-func desiredFiles(snapshot *content.Snapshot, generated []Generated) (map[string]desiredFile, []Conflict) {
+func desiredFiles(snapshot *content.Snapshot, generated []Generated, owned map[string]Owned) (map[string]desiredFile, []Conflict) {
 	desired := map[string]desiredFile{}
 	sources := map[string][]string{}
 	sourceOnly := bundleSourceFiles(snapshot)
@@ -363,6 +437,9 @@ func desiredFiles(snapshot *content.Snapshot, generated []Generated) (map[string
 		if sourceOnly[file.Ref()] {
 			continue
 		}
+		if _, skip := owned[file.Path]; skip {
+			continue
+		}
 		// The 0.6 snapshot carries no per-file origin; published content is
 		// recorded as core until the bundle descriptor can declare an origin.
 		add(desiredFile{
@@ -370,6 +447,9 @@ func desiredFiles(snapshot *content.Snapshot, generated []Generated) (map[string
 		}, file.Path)
 	}
 	for _, file := range generated {
+		if _, skip := owned[file.Path]; skip {
+			continue
+		}
 		add(desiredFile{
 			layer: state.LayerGenerated, bundle: file.Bundle, origin: file.Origin,
 			sha: content.Checksum(file.Data), data: file.Data, mode: file.Mode,

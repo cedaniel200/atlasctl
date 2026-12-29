@@ -96,6 +96,9 @@ func Resolve(request Request) (Result, error) {
 		return Result{}, err
 	}
 	resolved.Profile = resolveProfile(request)
+	if resolved.Profile != "" && len(resolved.Stacks) == 0 {
+		resolved.Stacks = []string{resolved.Profile}
+	}
 	if err := resolveDocs(request, &resolved, pending); err != nil {
 		return Result{}, err
 	}

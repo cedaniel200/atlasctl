@@ -19,7 +19,7 @@ import (
 
 const descriptorName = "bundle.json"
 
-//go:embed bundles
+//go:embed all:bundles
 var embedded embed.FS
 
 var (

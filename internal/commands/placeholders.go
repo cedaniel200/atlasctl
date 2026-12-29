@@ -1,11 +1,13 @@
 package commands
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/cedaniel200/atlasctl/internal/content"
 	"github.com/cedaniel200/atlasctl/internal/placeholders"
+	"github.com/cedaniel200/atlasctl/internal/plan"
 	"github.com/cedaniel200/atlasctl/internal/profile"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
@@ -13,9 +15,11 @@ import (
 // resolvesPlaceholders lists the bundle content that carries project
 // placeholders. Contract files, profile data, pack templates and documentation
 // use their own syntax and are copied verbatim.
+const projectContextPath = "docs/project-context.md"
+
 func resolvesPlaceholders(path string) bool {
 	switch path {
-	case "AGENTS.md", "README.md", ".atlas/PROJECT-README.md", "openspec/config.yaml":
+	case "AGENTS.md", "README.md", ".atlas/PROJECT-README.md", "openspec/config.yaml", projectContextPath:
 		return true
 	}
 	for _, prefix := range []string{".atlas/agents/", ".agents/skills/", ".atlas/hosts/"} {
@@ -88,4 +92,32 @@ func placeholderContext(project string, snapshot *content.Snapshot, st state.Sta
 		context.ProfileLoaded = true
 	}
 	return context, nil
+}
+
+// ownedContent extracts the project-context template from the snapshot. It is
+// seeded only when seed is true; otherwise the plan only preserves an existing
+// owned entry and never claims an untracked file.
+func ownedContent(project string, snapshot *content.Snapshot, seed bool) ([]plan.Owned, string) {
+	for _, bundle := range snapshot.Bundles() {
+		file, ok := snapshot.Read(bundle.ID, projectContextPath)
+		if !ok {
+			continue
+		}
+		existing := false
+		if _, err := os.Stat(filepath.Join(project, filepath.FromSlash(projectContextPath))); err == nil {
+			existing = true
+		}
+		status := ""
+		if seed {
+			status = "created"
+			if existing {
+				status = "preserved"
+			}
+		}
+		return []plan.Owned{{
+			Path: projectContextPath, Bundle: file.Bundle, Origin: "core",
+			Data: file.Data, Seed: seed,
+		}}, status
+	}
+	return nil, ""
 }

@@ -1,0 +1,13 @@
+# Pack template.
+# Copy this directory with:
+#   Copy this skeleton to .atlas/packs/<id>/ and fill in the fields.
+# A pack is optional PROCEDURE: skills and agents. It never defines stack commands.
+name: {{ID}}
+version: 0.1.0
+description: "{{DESCRIPTION}}"
+requires: []
+skills: []
+agents: []
+notes: |
+  Add skills in skills/<name>/SKILL.md and agents in agents/<role>.md.
+  Activation and registration in 0.6 are TBD.

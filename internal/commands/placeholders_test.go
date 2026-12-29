@@ -40,7 +40,7 @@ qa:
 
 	project := t.TempDir()
 	writeResolvedState(t, project, state.State{})
-	req := request(project, setup.Answers{})
+	req := request(t, project, setup.Answers{})
 	req.Snapshot = snapshot
 	if _, err := Create(req); err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -82,7 +82,7 @@ commands:
 
 	project := t.TempDir()
 	writeResolvedState(t, project, state.State{})
-	req := request(project, setup.Answers{})
+	req := request(t, project, setup.Answers{})
 	req.Snapshot = snapshot
 	if _, err := Create(req); err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -99,7 +99,7 @@ func TestCreateStopsOnUnknownPlaceholderWithoutWriting(t *testing.T) {
 	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{NOPE}}\n")
 	project := t.TempDir()
 	writeResolvedState(t, project, state.State{})
-	req := request(project, setup.Answers{})
+	req := request(t, project, setup.Answers{})
 	req.Snapshot = snapshot
 	_, err := Create(req)
 	if err == nil || !strings.Contains(err.Error(), "NOPE") || !strings.Contains(err.Error(), "AGENTS.md") {
@@ -121,7 +121,7 @@ func TestCreateStopsOnMissingRequiredPlaceholderValue(t *testing.T) {
 	st := resolvedState()
 	st.Description = ""
 	writeStateValue(t, project, st)
-	req := request(project, setup.Answers{})
+	req := request(t, project, setup.Answers{})
 	req.Snapshot = snapshot
 	_, err := Create(req)
 	if err == nil || !strings.Contains(err.Error(), "ONE_LINE_DESCRIPTION") {
@@ -197,7 +197,7 @@ commands:
 `)
 	project := t.TempDir()
 	writeResolvedState(t, project, state.State{})
-	req := request(project, setup.Answers{})
+	req := request(t, project, setup.Answers{})
 	req.Snapshot = snapshot
 	if _, err := Create(req); err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -216,7 +216,7 @@ func TestCreateWithIncompleteIdentityFailsOnFirstMarker(t *testing.T) {
 	writeProjectFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
 	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{ONE_LINE_DESCRIPTION}}\n")
 	project := t.TempDir()
-	req := request(project, setup.Answers{Host: "opencode"})
+	req := request(t, project, setup.Answers{Host: "opencode"})
 	req.Snapshot = snapshot
 	_, err := Create(req)
 	if err == nil || !strings.Contains(err.Error(), "ONE_LINE_DESCRIPTION") || !strings.Contains(err.Error(), "AGENTS.md") {

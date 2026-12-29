@@ -61,6 +61,12 @@ func runSetup(options options, env Env, catalog i18n.Catalog) int {
 	case "configure":
 		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupConfigured, nil))
 	}
+	switch result.ProjectContext {
+	case "created":
+		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProjectContextCreated, map[string]string{"path": "docs/project-context.md"}))
+	case "preserved":
+		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProjectContextPreserved, map[string]string{"path": "docs/project-context.md"}))
+	}
 	if result.Report != nil {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupReport, map[string]string{
 			"updated":   strconv.Itoa(len(result.Report.Updated)),
