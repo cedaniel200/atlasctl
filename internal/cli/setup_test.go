@@ -529,7 +529,7 @@ func TestConfigureReportsDivergentPathsViaCLI(t *testing.T) {
 		t.Fatalf("configure exit code = %d, want %d", code, ExitOK)
 	}
 	catalog := i18n.New(i18n.Spanish)
-	for _, id := range []string{MsgApplyDivergentPaths, MsgApplyDivergentAction} {
+	for _, id := range []string{MsgApplyDivergentPaths, MsgApplyBaseAdvice} {
 		if want := catalog.T(id, map[string]string{"paths": "AGENTS.md"}); !strings.Contains(out, want) {
 			t.Errorf("stdout = %q, want %q", out, want)
 		}

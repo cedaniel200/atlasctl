@@ -292,6 +292,8 @@ func TestApplyKeepsModifiedBaseAndReportsDivergence(t *testing.T) {
 	assertPaths(t, report.Updated)
 	assertPaths(t, report.Conserved, "AGENTS.md")
 	assertPaths(t, report.Divergent, "AGENTS.md")
+	assertPaths(t, report.DivergentBase, "AGENTS.md")
+	assertPaths(t, report.DivergentGenerated)
 
 	tree := readTree(t, root)
 	if tree["AGENTS.md"] != "propio\n" {
@@ -335,6 +337,8 @@ func TestApplyRegeneratesEditedGeneratedFileAndReportsLoss(t *testing.T) {
 
 	assertPaths(t, report.Updated, ".opencode/agents/analyst.md")
 	assertPaths(t, report.Divergent, ".opencode/agents/analyst.md")
+	assertPaths(t, report.DivergentGenerated, ".opencode/agents/analyst.md")
+	assertPaths(t, report.DivergentBase)
 
 	tree := readTree(t, root)
 	if tree[".opencode/agents/analyst.md"] != "nuevo\n" {

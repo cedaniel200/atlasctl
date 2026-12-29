@@ -327,8 +327,9 @@ func joinValues(values []string) string {
 
 // DoctorRequest is the input of a diagnostic report.
 type DoctorRequest struct {
-	Project string
-	Getenv  func(string) string
+	Project  string
+	Snapshot string
+	Getenv   func(string) string
 }
 
 // HostEvidence is one host's detection signals and evidence paths.
@@ -355,6 +356,10 @@ type DoctorReport struct {
 	Profile                string
 	Stacks                 []StackStatus
 	Drift                  []string
+	Overrides              []OverrideStatus
+	OverrideError          string
+	VersionError           string
+	BundleVersion          string
 	Lock                   projectlock.Status
 	NextAction             string
 }
@@ -375,13 +380,21 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 	}
 
 	report := DoctorReport{
-		State:    existing,
-		Manifest: manifest,
-		Host:     existing.Host,
-		Setup:    existing.Setup,
-		Profile:  existing.Profile,
-		Stacks:   stackStatuses(request.Project, existing),
+		State:         existing,
+		Manifest:      manifest,
+		Host:          existing.Host,
+		Setup:         existing.Setup,
+		Profile:       existing.Profile,
+		Stacks:        stackStatuses(request.Project, existing),
+		BundleVersion: existing.Content.BundleVersion,
 	}
+	if err := ensureWritableVersion(existing, manifest); err != nil {
+		report.VersionError = err.Error()
+	}
+	report.Overrides, report.OverrideError = overrideStatuses(CheckRequest{
+		Project:  request.Project,
+		Snapshot: request.Snapshot,
+	}, existing, manifest)
 	report.Lock, err = projectlock.Inspect(request.Project)
 	if err != nil {
 		return DoctorReport{}, err
@@ -470,11 +483,15 @@ func missingStackProfile(stacks []StackStatus) bool {
 // hooks path needs a human decision, not an automatic application.
 func nextAction(report DoctorReport) string {
 	switch {
+	case report.VersionError != "":
+		return "review"
 	case report.Spec.Error != "" || report.LayoutError != "":
 		return "review"
 	case report.Hooks.Repository && report.Hooks.PathState == hooks.PathForeign:
 		return "review"
 	case report.Lock.Exists && report.Lock.Stale:
+		return "review"
+	case hasStaleOverride(report.Overrides):
 		return "review"
 	case len(report.Drift) > 0:
 		return "apply"
@@ -489,4 +506,13 @@ func nextAction(report DoctorReport) string {
 	default:
 		return "none"
 	}
+}
+
+func hasStaleOverride(overrides []OverrideStatus) bool {
+	for _, override := range overrides {
+		if override.Stale {
+			return true
+		}
+	}
+	return false
 }
