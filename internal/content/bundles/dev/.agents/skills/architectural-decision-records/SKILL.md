@@ -8,109 +8,87 @@ license: MIT
 
 ## Overview
 
-An Architectural Decision Record captures one architecturally significant decision, its rationale, tradeoffs, and consequences. Optimize for future readers reconstructing decision history.
+An ADR captures **one durable decision**, its rationale, tradeoffs and consequences, for future
+readers reconstructing decision history. Project decisions live in the path declared in `AGENTS.md`
+§ Document map; decisions of the change in progress live in the change's `adr.md`.
 
-## When to Use
+## When to use
 
-Use when creating, updating, reviewing, or explaining an ADR, architecture decision, decision log, tradeoff analysis, rationale, consequences, alternatives, or status.
+Use when creating, reviewing or explaining an architectural decision, or when a durable decision
+must be recorded. Do not use ADRs for transient implementation details, meeting notes or insignificant
+decisions.
 
-Do not use ADRs for transient implementation details, meeting notes, or insignificant decisions. If significance is unclear, ask what future maintainers will need to know.
+## Is it an ADR? Four questions
+
+If **any** answer is no, it is not an ADR. Record the evaluation in `design.md`.
+
+1. Is it **costly to reverse**?
+2. Does it **cross a boundary** (module, service, team, external contract)?
+3. Is there a **real alternative**?
+4. Does it stay in force for **at least a year**?
+
+If it fails, put it where it belongs:
+
+| Not an ADR | Where it goes |
+| --- | --- |
+| Exact versions of libraries, SDKs or tools | Version catalog, build, lockfiles |
+| Counts, metrics, hashes, «latest version» | Dated evidence in Context, never as policy |
+| Tasks, deadlines, milestones, roadmap, backlog, debt | `tasks.md`, roadmap, status docs |
+| Audit or ticket ids | The commit or the issue |
+| Harness meta-process inside a decision | Another artifact |
+
+Adopting, replacing or retiring a technology **is** a decision; pinning its exact version is not,
+unless the ADR declares a compatibility or support policy. A version named in an accepted ADR is
+**dated history, not a pin**: upgrading it needs no supersede unless the policy or technology decision
+changes.
+
+## Status, immutability and supersede
+
+Status values: `Proposed`, `Accepted`, `Deprecated`, `Superseded`; plus optional header fields
+`Confirmation` (how it was verified) and `Review` (condition or date to revisit).
+
+An **accepted ADR is immutable**: never edit its status, body or date, and never delete it. A new
+decision creates a new ADR that covers the old one:
+
+```yaml
+Supersedes: ADR-NNNN        # total
+Supersedes: ADR-NNNN §N     # only section N changes
+```
+
+The current set follows the `Supersedes` links: what is not superseded stays in force; the previous
+ADR remains as immutable history.
 
 ## Workflow
 
-1. Identify the single decision. Split multiple decisions into multiple ADRs.
-2. Check `preferences.md` for `preferred-style`.
-3. If `preferred-style: unset`, ask the user which style to use, then record it in `preferences.md` before drafting.
-4. Use the matching file under `templates/`.
-5. Capture known facts only: context, requirements, constraints, options, rationale, decision makers, consequences.
-6. If facts are missing, mark them as `Unknown` or ask a focused question; do not invent context, options, or quality attributes.
-7. Write honest consequences: benefits, downsides, follow-up.
-8. Preserve history: supersede old accepted ADRs; do not rewrite them away.
+1. Identify the single decision; split a bundle into separate ADRs.
+2. Check `preferences.md` for `preferred-style`; if unset, ask once which style to use and record it.
+3. Use the matching template: `templates/madr-minimal.md`, `madr-full.md`, `nygard.md`,
+   `y-statement.md` or `custom.md`.
+4. Capture known facts only: context, requirements, constraints, options, rationale, consequences.
+   Mark unknowns as `Unknown` or ask a focused question; never invent context or options.
+5. Write honest consequences: benefits, downsides, follow-up, confirmation and review.
+6. Keep history: supersede accepted ADRs (total or by section); never rewrite them away.
 
-## Template Choice
+## Review checklist
 
-| Situation | Template |
-| --- | --- |
-| Detailed tradeoff record | `templates/madr-full.md` |
-| Concise tradeoff record | `templates/madr-minimal.md` |
-| Classic lightweight ADR | `templates/nygard.md` |
-| One-sentence summary | `templates/y-statement.md` |
-| Project-specific style | `templates/custom.md` |
-| Too little evidence | ADR review notes/questions, not accepted ADR |
+- [ ] Single decision; passes the four questions
+- [ ] Context explains why it existed and what it constrains
+- [ ] Rejected options and why they lost are explicit
+- [ ] Consequences include downsides and follow-up
+- [ ] Status and `Supersedes` (total or `§N`) are clear
+- [ ] No non-ADR content (versions as policy, tasks, metrics, ticket ids)
+- [ ] Unknowns are marked, not invented
 
-## Status Values
-
-| Status | Use when |
-| --- | --- |
-| Proposed | Under review |
-| Accepted | Team committed |
-| Deprecated | Historically relevant but no longer recommended |
-| Superseded | Replaced by another ADR; link it |
-
-## Preference Prompt
-
-If no preference is recorded, ask:
-
-> Which ADR style should I use and remember for this project: MADR full, MADR minimal, Nygard, Y-Statement, or custom?
-
-After the user answers, update `preferences.md` with the selected `preferred-style`. Do not ask again unless the user asks to change style.
-
-## Review Checklist
-
-- One decision, not a bundle
-- Significant: affects structure, quality attributes, constraints, or evolution
-- Context explains why it existed
-- Rejected options/tradeoffs are explicit
-- Rationale is tied to requirements, not preference
-- Downsides and follow-up work are recorded
-- Status is clear
-- Unknowns are marked, not invented
-
-## Example
-
-> Illustrative only: relational, NoSQL or a combination are all valid; what matters is the reasoning.
-
-```markdown
-# ADR-012: Choose the storage for orders
-
-## Status
-
-Accepted
-
-## Context
-
-Orders need transactional consistency, reporting joins and predictable access patterns. The team
-already operates a relational database well, and the catalog may need flexible schemas.
-
-## Considered Options
-
-- Relational database: integrity, SQL reporting, familiar operations; migrations required.
-- Document database (NoSQL): flexible schema, horizontal scaling; weaker fit for multi-entity consistency.
-- Combination (polyglot): relational for orders, document for the catalog; two operational models.
-
-## Decision
-
-Use a relational database for orders because consistency and reporting matter more than schema
-flexibility. Keep the document store option open for the catalog if its schema keeps changing.
-
-## Consequences
-
-- Positive: integrity and reporting align with needs.
-- Negative: schema changes need migrations.
-- Follow-up: define migration practice and revisit the catalog decision.
-```
-
-## Common Mistakes
+## Common mistakes
 
 | Mistake | Fix |
 | --- | --- |
-| Several decisions in one ADR | Split them. |
-| Sales pitch | Include rejected options and negative consequences. |
-| Invented context | Mark unknowns or ask. |
-| Treating status as decoration | Use status to show lifecycle and link superseding ADRs. |
-| Rewriting history | Keep old ADR; create/link superseding ADR. |
-| Omitting alternatives under pressure | Include at least the rejected option and why it lost. |
+| Several decisions in one ADR | Split them |
+| Sales pitch without alternatives | Name rejected options and why they lost |
+| Version pinned as policy | Treat it as dated history or move it to the catalog |
+| Rewriting an accepted ADR | New ADR with `Supersedes`, total or `§N` |
+| Omitting consequences | Write benefits, downsides and follow-up |
 
 ## Sources
 
-adr.github.io: home, ADR templates, AD practices. See `templates/` for captured template variants.
+adr.github.io: ADR templates and practices. See `templates/` for captured variants.
