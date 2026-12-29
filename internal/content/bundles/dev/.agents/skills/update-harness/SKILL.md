@@ -70,4 +70,4 @@ Report updated, conserved, divergent and pruned files. Do not edit the manifest 
 - Do not run `apply --prune` unless the human explicitly asked for pruning.
 - Packs are optional procedure content; activation and registration in 0.6 are TBD. Do not invent a
   pack command.
-- Human guide: `docs/harness/en/UPDATE.md` (or `docs/harness/es/UPDATE.md`).
+- Human guide: `{{DOCS_PATH}}/harness/en/UPDATE.md` (or `{{DOCS_PATH}}/harness/es/UPDATE.md`).

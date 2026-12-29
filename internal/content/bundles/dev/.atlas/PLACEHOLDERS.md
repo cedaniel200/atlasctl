@@ -90,6 +90,12 @@ All of them must be defined (value or `N/A`).
 | `OPENSPEC_COMMANDS_POLICY` | answer | no |
 | `ORCHESTRATION_POLICY` | answer | no |
 | `TBD_ITEMS` | answers | yes |
+| `DOCS_PATH` | `state.layout.docs` | yes (`N/A`) |
+| `CONTEXT_PATH` | `state.layout.docs` + `project-context.md` | yes (`N/A`) |
+| `DECISIONS_PATH` | `state.layout.decisions` | yes (`N/A`) |
+| `SPECS_PATH` | `state.layout.specs` | yes (`N/A`) |
+| `CHANGES_PATH` | `state.layout.changes` | yes (`N/A`) |
+| `DOCUMENT_MAP_TABLE` | derived from layout and spec engine | no |
 
 > `RUN_APP_COMMAND`, `SERVICE_NAME`, `APP_PORT` and `METRICS_PATH` exist in **both** layers: the profile
 > provides them as data and the project receives them as placeholders.
@@ -119,6 +125,16 @@ An empty field in the profile is **not composed**: it becomes `N/A` in the proje
 
 `N/A` **is not empty**: it is a contract value the agent interprets as "not applicable" (it skips the
 step and declares it).
+
+### Document map by mode
+
+Every artifact has a declared path in both modes: with a specification engine (`state.spec_engine`)
+and without one. `state.layout` holds `docs`, `decisions`, `specs` and `changes`; the engine derives
+defaults from the active adapter (`openspec` → `<root>/specs` and `<root>/changes`; `none` → no
+`specs` path and `changes` default `changes`). Content never assumes `openspec/`, `adr/` or `docs/`:
+it references the path placeholders. `{{DOCUMENT_MAP_TABLE}}` renders the two-mode table in
+`AGENTS.md`. With no decisions path, the decision goes in the artifact the project does have
+(`design.md` or the change `adr.md`).
 
 ### Tool slots
 

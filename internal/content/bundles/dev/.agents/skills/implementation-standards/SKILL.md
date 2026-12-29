@@ -36,8 +36,8 @@ license: MIT
 ## Comment anchor (mandatory)
 
 - Comments explain **why**, never what or how.
-- Reference an **ADR** (`adr/NNNN-...`) or functional documentation.
-- **Never** reference `openspec/specs/` (they are deltas that get archived).
+- Reference an **ADR** (`{{DECISIONS_PATH}}/NNNN-...`) or functional documentation.
+- **Never** reference `{{SPECS_PATH}}` (they are deltas that get archived).
 - **Never** reference roadmaps, planning documents or other projects as the justification.
 - If no ADR anchors the decision, the comment is **self-contained**: decision and reason, here and now.
 - **Limits**: doc comment ≤ 3 lines; inline comment ≤ 2; decision block ≤ 6 and links to the ADR or
