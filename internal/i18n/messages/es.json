@@ -5,7 +5,7 @@
   "cli.unknown_flag": "bandera desconocida: {flag}",
   "cli.missing_flag_value": "la bandera {flag} requiere un valor",
   "cli.not_implemented": "{command}: no implementado en esta compilación",
-  "setup.prompt.host": "host ({choices}) [{default}]: ",
+  "setup.prompt.host": "host ({choices}) [{default}]{detected}: ",
   "setup.prompt.language": "idioma del contenido (es, en) [{default}]: ",
   "setup.prompt.docs": "ruta de documentación (existentes: {choices}; vacío para omitir) [{default}]: ",
   "setup.prompt.decisions": "ruta de decisiones (existentes: {choices}; vacío para omitir) [{default}]: ",
@@ -146,5 +146,7 @@
   "apply.preserved": "Conservados fuera del manifiesto: {paths}.",
   "check.lock": "lock {path}: pid {pid}, iniciado {started} ({state}); si no hay ningún atlasctl en ejecución, elimina {path}.",
   "check.lock_active": "activo",
-  "check.lock_stale": "obsoleto"
+  "check.lock_stale": "obsoleto",
+  "apply.divergent_paths": "Archivos divergentes: {paths}.",
+  "apply.divergent_action": "Revísalos; si un cambio es intencional, conviértelo en override. El contenido generado es del motor y se regeneró."
 }

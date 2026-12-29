@@ -28,6 +28,8 @@ const (
 	MsgApplyUpdated                 = "apply.updated"
 	MsgApplyConserved               = "apply.conserved"
 	MsgApplyDivergent               = "apply.divergent"
+	MsgApplyDivergentPaths          = "apply.divergent_paths"
+	MsgApplyDivergentAction         = "apply.divergent_action"
 	MsgApplyPruned                  = "apply.pruned"
 	MsgApplyPreserved               = "apply.preserved"
 	MsgApplyNotConfigured           = "apply.not_configured"

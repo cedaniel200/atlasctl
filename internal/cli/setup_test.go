@@ -438,3 +438,60 @@ func TestCreateProfileFlagWithMultipleStacksViaCLI(t *testing.T) {
 		t.Errorf("AGENTS.md was written with an invalid profile override: %v", err)
 	}
 }
+
+func TestCreateWithoutHostNonInteractiveFails(t *testing.T) {
+	project := t.TempDir()
+	_, errOut, code := runProject(t, project, "create")
+	if code != ExitError {
+		t.Fatalf("exit code = %d, want %d", code, ExitError)
+	}
+	for _, marker := range []string{"--host", "opencode", "claude", "cursor", "codex"} {
+		if !strings.Contains(errOut, marker) {
+			t.Errorf("stderr = %q, want %q", errOut, marker)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(project, "AGENTS.md")); !os.IsNotExist(err) {
+		t.Errorf("AGENTS.md was written without a host: %v", err)
+	}
+}
+
+func TestCreateWithProjectEvidenceNonInteractiveFails(t *testing.T) {
+	project := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(project, ".claude"), 0o755); err != nil {
+		t.Fatalf("MkdirAll(.claude) error = %v", err)
+	}
+	_, errOut, code := runProject(t, project, "create")
+	if code != ExitError {
+		t.Fatalf("exit code = %d, want %d", code, ExitError)
+	}
+	if !strings.Contains(errOut, "--host claude") {
+		t.Errorf("stderr = %q, want the claude confirmation", errOut)
+	}
+	if _, err := os.Stat(filepath.Join(project, "AGENTS.md")); !os.IsNotExist(err) {
+		t.Errorf("AGENTS.md was written without confirming the host: %v", err)
+	}
+}
+
+func TestConfigureReportsDivergentPathsViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	if _, _, code := runProject(t, project,
+		"--lang", "en", "create", "--host", "opencode", "--name", "demo",
+		"--description", "Demo", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	writeCLIFile(t, project, "AGENTS.md", "edited by the adopter\n")
+
+	out, _, code := runProject(t, project, "--lang", "es", "configure")
+	if code != ExitOK {
+		t.Fatalf("configure exit code = %d, want %d", code, ExitOK)
+	}
+	catalog := i18n.New(i18n.Spanish)
+	for _, id := range []string{MsgApplyDivergentPaths, MsgApplyDivergentAction} {
+		if want := catalog.T(id, map[string]string{"paths": "AGENTS.md"}); !strings.Contains(out, want) {
+			t.Errorf("stdout = %q, want %q", out, want)
+		}
+	}
+}

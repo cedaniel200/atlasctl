@@ -92,6 +92,10 @@ func runSetup(options options, env Env, catalog i18n.Catalog) int {
 			"divergent": strconv.Itoa(len(result.Report.Divergent)),
 			"pruned":    strconv.Itoa(len(result.Report.Pruned)),
 		}))
+		if len(result.Report.Divergent) > 0 {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDivergentPaths, map[string]string{"paths": strings.Join(result.Report.Divergent, ", ")}))
+			fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDivergentAction, nil))
+		}
 	}
 	if len(result.Pending) > 0 {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupPending, map[string]string{"pending": strings.Join(result.Pending, ", ")}))

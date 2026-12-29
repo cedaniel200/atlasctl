@@ -220,6 +220,23 @@ func Checksum(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// Omit returns a copy of the snapshot without the files under prefix.
+func (s *Snapshot) Omit(prefix string) *Snapshot {
+	result := &Snapshot{
+		bundles: append([]Bundle(nil), s.bundles...),
+		files:   make([]File, 0, len(s.files)),
+		byRef:   make(map[string]File, len(s.files)),
+	}
+	for _, file := range s.files {
+		if strings.HasPrefix(file.Path, prefix) {
+			continue
+		}
+		result.files = append(result.files, file)
+		result.byRef[file.Ref()] = file
+	}
+	return result
+}
+
 // Map returns a copy of the snapshot with each file transformed. The sha256 is
 // recomputed from the transformed data; bundle and path are preserved by the
 // caller's transform.

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cedaniel200/atlasctl/internal/host"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
@@ -49,55 +50,19 @@ func (p *scriptedPrompter) Ask(question, defaultValue string) (string, error) {
 	return answer, nil
 }
 
-func TestResolveLeavesAllQuestionsPendingWithoutAnswers(t *testing.T) {
+func TestResolveFailsWithoutHostNonInteractive(t *testing.T) {
 	project := t.TempDir()
-	result, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
-	if err != nil {
-		t.Fatalf("Resolve() error = %v", err)
+	_, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	if err == nil {
+		t.Fatal("Resolve() error = nil, want a missing-host error")
 	}
-
-	want := []string{
-		PendingHost, PendingStack, PendingLanguage, PendingDocs, PendingDecisions, PendingBundles,
-		PendingDescription, PendingDomain, PendingPackage,
+	for _, id := range host.IDs() {
+		if !strings.Contains(err.Error(), id) {
+			t.Errorf("error = %q, want supported host %q", err, id)
+		}
 	}
-	if !reflect.DeepEqual(result.Pending, want) {
-		t.Errorf("pending = %v, want %v", result.Pending, want)
-	}
-	if result.State.Name != filepath.Base(project) {
-		t.Errorf("name = %q, want the directory name", result.State.Name)
-	}
-	if result.State.Description != "" || result.State.Domain != "" || result.State.BasePackage != "" {
-		t.Errorf("identity = %q/%q/%q, want pending", result.State.Description, result.State.Domain, result.State.BasePackage)
-	}
-	if result.Complete {
-		t.Error("Complete = true, want false")
-	}
-	if result.State.Host.ID != "" {
-		t.Errorf("host = %q, want empty", result.State.Host.ID)
-	}
-	if result.State.Profile != FallbackProfile {
-		t.Errorf("profile = %q, want the pending fallback", result.State.Profile)
-	}
-	if !contains(result.Pending, PendingStack) {
-		t.Errorf("pending = %v, want stack", result.Pending)
-	}
-	if len(result.State.Stacks) != 0 {
-		t.Errorf("stacks = %v, want no invented stack", result.State.Stacks)
-	}
-	if want := []string{DefaultBundle}; !reflect.DeepEqual(result.State.Bundles, want) {
-		t.Errorf("bundles = %v, want %v", result.State.Bundles, want)
-	}
-	if result.State.SpecEngine.ID != "none" {
-		t.Errorf("spec engine = %q, want none", result.State.SpecEngine.ID)
-	}
-	if result.State.Language.CLI != "en" || result.State.Language.User != "en" || result.State.Language.Agent != "en" {
-		t.Errorf("language = %+v, want en/en/en", result.State.Language)
-	}
-	if result.State.Layout.Docs != "" || result.State.Layout.Decisions != nil {
-		t.Errorf("layout = %+v, want both routes absent", result.State.Layout)
-	}
-	if !reflect.DeepEqual(result.State.Setup.Pending, want) || result.State.Setup.Complete {
-		t.Errorf("state setup = %+v, want pending %v", result.State.Setup, want)
+	if !strings.Contains(err.Error(), "--host") {
+		t.Errorf("error = %q, want the --host action", err)
 	}
 }
 
@@ -106,15 +71,24 @@ func TestResolveDetectsHostAndDocs(t *testing.T) {
 	makeDir(t, project, ".opencode")
 	makeDir(t, project, "docs")
 
-	result, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	result, err := Resolve(Request{
+		Project: project,
+		Getenv: func(name string) string {
+			if name == "OPENCODE" {
+				return "1"
+			}
+			return ""
+		},
+		CLILanguage: "en",
+	})
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
 	if result.State.Host.ID != "opencode" {
 		t.Errorf("host = %q, want opencode", result.State.Host.ID)
 	}
-	if result.State.Host.Source != "evidence" {
-		t.Errorf("host source = %q, want evidence", result.State.Host.Source)
+	if result.State.Host.Source != "env" {
+		t.Errorf("host source = %q, want env", result.State.Host.Source)
 	}
 	if !contains(result.State.Host.Evidence, ".opencode") {
 		t.Errorf("host evidence = %v, want .opencode", result.State.Host.Evidence)
@@ -182,7 +156,12 @@ func TestResolveAsksOnlyAmbiguousQuestions(t *testing.T) {
 		Interactive: true,
 		Prompter:    prompter,
 		Catalog:     i18n.New(i18n.English),
-		Getenv:      emptyEnv,
+		Getenv: func(name string) string {
+			if name == "OPENCODE" {
+				return "1"
+			}
+			return ""
+		},
 		CLILanguage: "en",
 	})
 	if err != nil {
@@ -208,12 +187,48 @@ func TestResolveAsksOnlyAmbiguousQuestions(t *testing.T) {
 	}
 }
 
+func TestResolveProjectEvidenceAsksBeforeWriting(t *testing.T) {
+	project := t.TempDir()
+	makeDir(t, project, ".claude")
+	prompter := &scriptedPrompter{t: t, answers: []string{"claude"}}
+
+	result, err := Resolve(Request{
+		Project:     project,
+		Interactive: true,
+		Prompter:    prompter,
+		Catalog:     i18n.New(i18n.English),
+		Getenv:      emptyEnv,
+		CLILanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if result.State.Host.ID != "claude" || result.State.Host.Source != "question" {
+		t.Errorf("host = %+v, want claude confirmed by the question", result.State.Host)
+	}
+	if len(prompter.questions) == 0 || !strings.Contains(prompter.questions[0], "host") {
+		t.Errorf("questions = %v, want the host question first", prompter.questions)
+	}
+}
+
+func TestResolveProjectEvidenceNonInteractiveFails(t *testing.T) {
+	project := t.TempDir()
+	makeDir(t, project, ".claude")
+	_, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	if err == nil || !strings.Contains(err.Error(), "--host claude") {
+		t.Fatalf("Resolve() error = %v, want the --host claude action", err)
+	}
+}
+
 func TestResolveContradictionLeavesHostPending(t *testing.T) {
 	project := t.TempDir()
 	makeDir(t, project, ".claude")
 
 	result, err := Resolve(Request{
-		Project: project,
+		Project:     project,
+		Interactive: true,
+		Prompter:    &scriptedPrompter{t: t, answers: []string{"none"}},
+		Catalog:     i18n.New(i18n.English),
 		Getenv: func(name string) string {
 			if name == "OPENCODE" {
 				return "1"
@@ -294,7 +309,9 @@ func TestResolveDetectsProfile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(project, "go.mod"), []byte("module example\n"), 0o644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
-	result, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	result, err := Resolve(Request{
+		Project: project, Answers: Answers{Host: "opencode"}, Getenv: emptyEnv, CLILanguage: "en",
+	})
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
@@ -312,7 +329,9 @@ func TestResolveDetectsProfile(t *testing.T) {
 func TestResolveDetectsOpenSpecRoot(t *testing.T) {
 	project := t.TempDir()
 	makeDir(t, project, "openspec")
-	result, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	result, err := Resolve(Request{
+		Project: project, Answers: Answers{Host: "opencode"}, Getenv: emptyEnv, CLILanguage: "en",
+	})
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
@@ -359,7 +378,7 @@ func TestResolveDetectsMultipleStacks(t *testing.T) {
 
 	result, err := Resolve(Request{
 		Project:     project,
-		Answers:     Answers{Stacks: []StackAnswer{{ID: "mobile", Path: "mobile"}}},
+		Answers:     Answers{Host: "opencode", Stacks: []StackAnswer{{ID: "mobile", Path: "mobile"}}},
 		Getenv:      emptyEnv,
 		CLILanguage: "en",
 	})
@@ -386,7 +405,9 @@ func TestResolveDetectsRootAndSubdirectoryStacks(t *testing.T) {
 	writeSetupFile(t, project, "go.mod", "module example\n")
 	writeSetupFile(t, project, "web/package.json", "{\"name\":\"web\"}\n")
 
-	result, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	result, err := Resolve(Request{
+		Project: project, Answers: Answers{Host: "opencode"}, Getenv: emptyEnv, CLILanguage: "en",
+	})
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
@@ -408,7 +429,9 @@ func TestResolveSharedProfileKeepsTwoStacks(t *testing.T) {
 	writeSetupFile(t, project, "web1/package.json", "{\"name\":\"w1\"}\n")
 	writeSetupFile(t, project, "web2/package.json", "{\"name\":\"w2\"}\n")
 
-	result, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	result, err := Resolve(Request{
+		Project: project, Answers: Answers{Host: "opencode"}, Getenv: emptyEnv, CLILanguage: "en",
+	})
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
@@ -431,7 +454,7 @@ func TestResolveProfileFlagRejectsMultipleStacks(t *testing.T) {
 
 	_, err := Resolve(Request{
 		Project:     project,
-		Answers:     Answers{Profile: "go"},
+		Answers:     Answers{Host: "opencode", Profile: "go"},
 		Getenv:      emptyEnv,
 		CLILanguage: "en",
 	})

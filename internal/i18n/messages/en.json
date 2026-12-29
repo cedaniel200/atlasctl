@@ -5,7 +5,7 @@
   "cli.unknown_flag": "unknown flag: {flag}",
   "cli.missing_flag_value": "flag {flag} requires a value",
   "cli.not_implemented": "{command}: not implemented in this build",
-  "setup.prompt.host": "host ({choices}) [{default}]: ",
+  "setup.prompt.host": "host ({choices}) [{default}]{detected}: ",
   "setup.prompt.language": "content language (es, en) [{default}]: ",
   "setup.prompt.docs": "documentation path (existing: {choices}; empty to skip) [{default}]: ",
   "setup.prompt.decisions": "decisions path (existing: {choices}; empty to skip) [{default}]: ",
@@ -146,5 +146,7 @@
   "apply.preserved": "Preserved outside the manifest: {paths}.",
   "check.lock": "lock {path}: pid {pid}, started {started} ({state}); if no atlasctl is running, remove {path}.",
   "check.lock_active": "active",
-  "check.lock_stale": "stale"
+  "check.lock_stale": "stale",
+  "apply.divergent_paths": "Divergent files: {paths}.",
+  "apply.divergent_action": "Review them; if an edit is intentional, convert it to an override. Generated content is engine-owned and was regenerated."
 }

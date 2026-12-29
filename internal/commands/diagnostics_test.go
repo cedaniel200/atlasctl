@@ -15,7 +15,7 @@ import (
 
 func TestCheckReportsPendingSetupAsState(t *testing.T) {
 	project := t.TempDir()
-	if _, err := Create(request(t, project, setup.Answers{})); err != nil {
+	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 
@@ -36,7 +36,7 @@ func TestCheckReportsPendingSetupAsState(t *testing.T) {
 			t.Errorf("setup[%d].ID = %q, want %q", index, report.Setup[index].ID, id)
 		}
 	}
-	for _, index := range []int{0, 1, 2, 3, 4, 5, 7, 8, 9} {
+	for _, index := range []int{1, 2, 3, 4, 5, 7, 8, 9} {
 		if !report.Setup[index].Pending {
 			t.Errorf("%s is not pending", report.Setup[index].ID)
 		}
@@ -47,8 +47,8 @@ func TestCheckReportsPendingSetupAsState(t *testing.T) {
 	if report.Setup[10].Pending {
 		t.Error("profile must never be a setup question")
 	}
-	if report.Recommendations != 9 {
-		t.Errorf("recommendations = %d, want the nine pending questions", report.Recommendations)
+	if report.Recommendations != 8 {
+		t.Errorf("recommendations = %d, want the eight pending questions", report.Recommendations)
 	}
 	if len(report.Files) != 0 {
 		t.Errorf("files = %+v, want no drift in a fresh project", report.Files)
