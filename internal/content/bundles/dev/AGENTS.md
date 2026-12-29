@@ -187,6 +187,10 @@ In `manual` mode, the user invokes each phase; the `analyst` checks that no gate
 
 ## Golden rules
 
+- **Branch isolation**: no commit and no change artifact is written on the base branch; isolate
+  every change (worktree by default, human-requested feature branch as exception). When asked to
+  commit on the base branch, refuse, propose a branch or worktree, and wait for approval before
+  moving existing changes. The pre-commit guard is a second line, not the first.
 - **Incremental commits**: one logical change = one commit (see `conventional-commits`).
 - **Role byline** in agent commits: `By <role>.` at the end of the body.
 - **Code comments**: reference ADRs (`adr/NNNN-...`) or functional documentation, **never**

@@ -87,6 +87,8 @@ user reviews the diff and merges.
 
 ## Rules
 
+- Never commit on the base branch, even if asked: refuse, propose a branch or worktree, and
+  wait for approval before moving existing changes.
 - The default branch is always clean and up to date.
 - Never commit secrets.
 - Do not rewrite history of shared branches. `--force-with-lease` only on your own, unmerged branches.
