@@ -10,6 +10,7 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/commands"
 	"github.com/cedaniel200/atlasctl/internal/hooks"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
+	"github.com/cedaniel200/atlasctl/internal/projectlock"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
@@ -40,6 +41,9 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 			fmt.Fprintln(env.Stdout, stackLine(catalog, stack))
 		}
 	}
+	if report.Lock.Exists {
+		fmt.Fprintln(env.Stdout, lockLine(catalog, report.Lock))
+	}
 	if report.Manifest == nil {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckManifestMissing, nil))
 	} else {
@@ -63,6 +67,24 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 		"count": strconv.Itoa(report.Recommendations),
 	}))
 	return ExitFindings
+}
+
+func lockLine(catalog i18n.Catalog, lock projectlock.Status) string {
+	state := MsgCheckLockActive
+	if lock.Stale {
+		state = MsgCheckLockStale
+	}
+	started := "unknown"
+	if !lock.StartedAt.IsZero() {
+		started = lock.StartedAt.Format("2006-01-02T15:04:05Z")
+	}
+	pid := "unknown"
+	if lock.PID != 0 {
+		pid = strconv.Itoa(lock.PID)
+	}
+	return catalog.T(MsgCheckLock, map[string]string{
+		"path": lock.Path, "pid": pid, "started": started, "state": catalog.T(state, nil),
+	})
 }
 
 func stackLine(catalog i18n.Catalog, stack commands.StackStatus) string {

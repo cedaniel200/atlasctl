@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cedaniel200/atlasctl/internal/content"
 	"github.com/cedaniel200/atlasctl/internal/setup"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
@@ -327,5 +328,42 @@ func TestConfigureOneToThreeStacksRewritesAdapters(t *testing.T) {
 		if back.Report == nil || !slices.Contains(back.Report.Pruned, path) {
 			t.Errorf("report = %+v, want %s pruned", back.Report, path)
 		}
+	}
+}
+
+func TestApplyPreservesUndeclaredAgentInLegacyDir(t *testing.T) {
+	project := t.TempDir()
+	req := request(t, project, setup.Answers{Host: "opencode"})
+	req.Snapshot = testSnapshot(t)
+	if _, err := Create(req); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	writeProjectFile(t, project, ".opencode/agent/analyst.md", "generated\n")
+	writeProjectFile(t, project, ".opencode/agent/custom.md", "adopter work\n")
+	manifestPath := filepath.Join(project, ".atlas", "manifest.json")
+	manifest, err := state.LoadManifest(manifestPath)
+	if err != nil {
+		t.Fatalf("LoadManifest() error = %v", err)
+	}
+	manifest.Files[".opencode/agent/analyst.md"] = state.ManifestFile{
+		Bundle: "dev", Origin: "host:opencode", Layer: state.LayerGenerated,
+		SHA256: content.Checksum([]byte("generated\n")),
+	}
+	if err := state.SaveManifest(manifestPath, manifest); err != nil {
+		t.Fatalf("SaveManifest() error = %v", err)
+	}
+
+	result, err := Apply(ApplyRequest{Project: project, Snapshot: testSnapshot(t)})
+	if err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+	if got := readProjectFile(t, project, ".opencode/agent/custom.md"); got != "adopter work\n" {
+		t.Errorf("custom agent = %q, want it preserved", got)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".opencode", "agent", "analyst.md")); !os.IsNotExist(err) {
+		t.Errorf("declared generated agent survived: %v", err)
+	}
+	if result.Report == nil || !slices.Contains(result.Report.Preserved, ".opencode/agent/custom.md") {
+		t.Errorf("report = %+v, want the custom agent reported as preserved", result.Report)
 	}
 }

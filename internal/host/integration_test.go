@@ -56,17 +56,20 @@ func applyStrategy(t *testing.T, root string, strategy Strategy, snapshot *conte
 	return report
 }
 
-func TestOpenCodeApplyReplacesLegacyAgentDirectory(t *testing.T) {
+func TestOpenCodeApplyPreservesUndeclaredLegacyAgent(t *testing.T) {
 	root := t.TempDir()
-	writeProjectFile(t, root, ".opencode/agent/reviewer.md", "legacy\n")
+	writeProjectFile(t, root, ".opencode/agent/reviewer.md", "adopter work\n")
 
 	report := applyStrategy(t, root, opencode{}, fixtureSnapshot(t))
 
-	if !contains(report.Pruned, ".opencode/agent") {
-		t.Errorf("Pruned = %v, want .opencode/agent", report.Pruned)
+	if !contains(report.Preserved, ".opencode/agent/reviewer.md") {
+		t.Errorf("Preserved = %v, want the undeclared legacy agent", report.Preserved)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".opencode", "agent")); !os.IsNotExist(err) {
-		t.Errorf("legacy .opencode/agent still exists: %v", err)
+	if data, err := os.ReadFile(filepath.Join(root, ".opencode", "agent", "reviewer.md")); err != nil || string(data) != "adopter work\n" {
+		t.Errorf("legacy agent = (%q, %v), want it preserved", data, err)
+	}
+	if contains(report.Pruned, ".opencode/agent") {
+		t.Errorf("Pruned = %v, want the legacy directory kept", report.Pruned)
 	}
 	if _, err := os.Stat(filepath.Join(root, ".opencode", "agents", "analyst.md")); err != nil {
 		t.Errorf("new agent adapter was not written: %v", err)

@@ -612,30 +612,29 @@ func mustSymlink(t *testing.T, target, link string) {
 	}
 }
 
-func TestApplyRemovesLegacyDirectories(t *testing.T) {
+func TestApplyRemovesLegacyDirectoryWithDeclaredGeneratedFiles(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{".opencode/agent/old.md": "viejo\n"})
-	planned := buildPlan(t, root, snapshotWith(t, nil), &state.Manifest{SchemaVersion: state.SchemaVersion}, nil)
+	manifest := &state.Manifest{
+		SchemaVersion: state.SchemaVersion,
+		Files: map[string]state.ManifestFile{
+			".opencode/agent/old.md": tracked(state.LayerGenerated, "viejo\n"),
+		},
+	}
+	planned := buildPlan(t, root, snapshotWith(t, nil), manifest, nil)
 
-	request := Request{
+	report, err := Apply(Request{
 		Root: root, Plan: planned, Allowed: []string{".opencode/agent"},
 		RemoveDirs:    []string{".opencode/agent"},
 		EngineVersion: "0.6.0", GeneratedAt: fixedTime,
-	}
-	report, err := Apply(request)
+	})
 	if err != nil {
 		t.Fatalf("Apply() error = %v", err)
 	}
-	assertPaths(t, report.Pruned, ".opencode/agent")
+	assertPaths(t, report.Pruned, ".opencode/agent", ".opencode/agent/old.md")
 	if _, err := os.Stat(filepath.Join(root, ".opencode", "agent")); !os.IsNotExist(err) {
 		t.Errorf("legacy directory still exists: %v", err)
 	}
-
-	second, err := Apply(request)
-	if err != nil {
-		t.Fatalf("second Apply() error = %v", err)
-	}
-	assertPaths(t, second.Pruned)
 }
 
 func TestApplyRejectsUnauthorizedLegacyDirectory(t *testing.T) {
@@ -709,4 +708,71 @@ func TestApplyWritesExecutableContent(t *testing.T) {
 	if mode := info.Mode().Perm(); mode != 0o755 {
 		t.Errorf("mode = %o, want 0755", mode)
 	}
+}
+
+func TestApplyPreservesUndeclaredFilesInLegacyDir(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		".opencode/agent/analyst.md": "generated\n",
+		".opencode/agent/custom.md":  "adopter work\n",
+	})
+	snapshot := snapshotWith(t, map[string]string{"AGENTS.md": "contract\n"})
+	manifest := &state.Manifest{
+		SchemaVersion: state.SchemaVersion,
+		Files: map[string]state.ManifestFile{
+			".opencode/agent/analyst.md": tracked(state.LayerGenerated, "generated\n"),
+		},
+	}
+	planned := buildPlan(t, root, snapshot, manifest, nil)
+
+	report, err := Apply(Request{
+		Root:          root,
+		Plan:          planned,
+		Allowed:       []string{"AGENTS.md", ".opencode/agent"},
+		RemoveDirs:    []string{".opencode/agent"},
+		EngineVersion: "0.6.0",
+		GeneratedAt:   fixedTime,
+	})
+	if err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+	if got := readTree(t, root)[".opencode/agent/custom.md"]; got != "adopter work\n" {
+		t.Errorf("custom agent = %q, want it preserved", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".opencode", "agent", "analyst.md")); !os.IsNotExist(err) {
+		t.Errorf("declared generated file survived: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".opencode", "agent")); err != nil {
+		t.Errorf("legacy directory was removed with undeclared content: %v", err)
+	}
+	assertPaths(t, report.Preserved, ".opencode/agent/custom.md")
+}
+
+func TestApplyRemovesEmptyLegacyDir(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{".opencode/agent/analyst.md": "generated\n"})
+	snapshot := snapshotWith(t, map[string]string{"AGENTS.md": "contract\n"})
+	manifest := &state.Manifest{
+		SchemaVersion: state.SchemaVersion,
+		Files: map[string]state.ManifestFile{
+			".opencode/agent/analyst.md": tracked(state.LayerGenerated, "generated\n"),
+		},
+	}
+	planned := buildPlan(t, root, snapshot, manifest, nil)
+
+	report, err := Apply(Request{
+		Root:          root,
+		Plan:          planned,
+		Allowed:       []string{"AGENTS.md", ".opencode/agent"},
+		RemoveDirs:    []string{".opencode/agent"},
+		EngineVersion: "0.6.0",
+		GeneratedAt:   fixedTime,
+	})
+	if err != nil {
+		t.Fatalf("Apply() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".opencode", "agent")); !os.IsNotExist(err) {
+		t.Errorf("empty legacy directory survived: %v", err)
+	}
+	assertPaths(t, report.Pruned, ".opencode/agent", ".opencode/agent/analyst.md")
 }

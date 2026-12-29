@@ -40,6 +40,9 @@ func runApply(options options, env Env, catalog i18n.Catalog) int {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgApplyConserved, map[string]string{"count": strconv.Itoa(len(report.Conserved))}))
 		fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDivergent, map[string]string{"count": strconv.Itoa(len(report.Divergent))}))
 		fmt.Fprintln(env.Stdout, catalog.T(MsgApplyPruned, map[string]string{"count": strconv.Itoa(len(report.Pruned))}))
+		if len(report.Preserved) > 0 {
+			fmt.Fprintln(env.Stdout, catalog.T(MsgApplyPreserved, map[string]string{"paths": strings.Join(report.Preserved, ", ")}))
+		}
 	}
 	return ExitOK
 }

@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cedaniel200/atlasctl/internal/commands"
 	"github.com/cedaniel200/atlasctl/internal/hooks"
@@ -405,6 +407,40 @@ func TestCheckAndDoctorShowStacksViaCLI(t *testing.T) {
 	for _, line := range []string{"Stacks:", "stack backend: profile go (found) paths backend"} {
 		if !strings.Contains(doctorOut, line) {
 			t.Errorf("doctor output = %q, want %q", doctorOut, line)
+		}
+	}
+}
+
+func TestCheckAndDoctorReportStaleLockViaCLI(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	if _, _, code := runProject(t, project,
+		"--lang", "en", "create", "--host", "opencode", "--name", "locked",
+		"--description", "Locked", "--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
+	); code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	started := time.Now().Add(-2 * time.Hour).UTC().Format(time.RFC3339Nano)
+	writeCLIFile(t, project, ".atlas/lock", fmt.Sprintf(`{"pid": 999999, "started_at": %q}`, started))
+
+	checkOut, _, code := runProject(t, project, "--lang", "en", "check")
+	if code != ExitFindings {
+		t.Fatalf("check exit code = %d, want %d: %s", code, ExitFindings, checkOut)
+	}
+	for _, marker := range []string{".atlas/lock", "remove", "stale"} {
+		if !strings.Contains(checkOut, marker) {
+			t.Errorf("check output = %q, want %q", checkOut, marker)
+		}
+	}
+
+	doctorOut, _, code := runProject(t, project, "--lang", "en", "doctor")
+	if code != ExitOK {
+		t.Fatalf("doctor exit code = %d, want %d", code, ExitOK)
+	}
+	for _, marker := range []string{".atlas/lock", "remove", "stale"} {
+		if !strings.Contains(doctorOut, marker) {
+			t.Errorf("doctor output = %q, want %q", doctorOut, marker)
 		}
 	}
 }

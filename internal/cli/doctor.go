@@ -109,6 +109,9 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 			fmt.Fprintln(env.Stdout, stackLine(catalog, stack))
 		}
 	}
+	if report.Lock.Exists {
+		fmt.Fprintln(env.Stdout, lockLine(catalog, report.Lock))
+	}
 	if report.Profile == "" {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorProfileNone, nil))
 	} else {

@@ -19,6 +19,7 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/host"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
 	"github.com/cedaniel200/atlasctl/internal/plan"
+	"github.com/cedaniel200/atlasctl/internal/projectlock"
 	"github.com/cedaniel200/atlasctl/internal/setup"
 	"github.com/cedaniel200/atlasctl/internal/spec"
 	"github.com/cedaniel200/atlasctl/internal/state"
@@ -200,6 +201,9 @@ func run(request Request, seedOwned bool) (Result, error) {
 }
 
 func deploy(project, snapshotPath string, existing *state.State, manifest *state.Manifest, st state.State, strategy host.Strategy, bundles []string, preset string, prune, dryRun bool, seed seedOptions) (result Result, err error) {
+	if err := ensureWritableVersion(existing); err != nil {
+		return Result{}, err
+	}
 	if st.Architecture.Stance == "" {
 		st.Architecture.Stance = "custom"
 	}
@@ -220,6 +224,11 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	lock, err := projectlock.Acquire(project)
+	if err != nil {
+		return Result{}, err
+	}
+	defer func() { _ = lock.Release() }()
 	stacksForSeed := st.Stacks
 	if len(stacksForSeed) == 0 && st.Profile != "" {
 		stacksForSeed = state.Stacks{{ID: st.Profile, Profile: st.Profile, Paths: []string{"."}}}
