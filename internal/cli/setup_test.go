@@ -371,6 +371,49 @@ func TestCreateReportsPreservedProjectContextViaCLI(t *testing.T) {
 	}
 }
 
+func TestProjectContextMessagesUseDeclaredDocsPath(t *testing.T) {
+	t.Run("create", func(t *testing.T) {
+		project := t.TempDir()
+		snapshot := testCLISnapshot(t)
+		writeCLIFile(t, snapshot, "dev/docs/project-context.md", "# {{PROJECT_NAME}}\n")
+		out, errOut, code := runProject(t, project,
+			"create", "--host", "opencode", "--snapshot", snapshot,
+			"--name", "demo", "--description", "Demo", "--domain", "Testing",
+			"--package", "N/A", "--docs", "documentation", "--no-decisions", "--bundle", "dev",
+			"--content-lang", "en",
+		)
+		if code != ExitOK {
+			t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+		}
+		want := i18n.New(i18n.English).T(MsgSetupProjectContextCreated, map[string]string{"path": "documentation/project-context.md"})
+		if !strings.Contains(out, want) {
+			t.Errorf("stdout = %q, want %q", out, want)
+		}
+	})
+
+	t.Run("configure", func(t *testing.T) {
+		project := t.TempDir()
+		snapshot := testCLISnapshot(t)
+		writeCLIFile(t, snapshot, "dev/docs/project-context.md", "# {{PROJECT_NAME}}\n")
+		if _, errOut, code := runProject(t, project,
+			"create", "--host", "opencode", "--snapshot", snapshot,
+			"--name", "demo", "--description", "Demo", "--domain", "Testing",
+			"--package", "N/A", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+			"--content-lang", "en",
+		); code != ExitOK {
+			t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, errOut)
+		}
+		out, errOut, code := runProject(t, project, "--lang", "en", "configure", "--snapshot", snapshot, "--docs", "documentation")
+		if code != ExitOK {
+			t.Fatalf("configure exit code = %d, want %d: %s", code, ExitOK, errOut)
+		}
+		want := i18n.New(i18n.English).T(MsgSetupProjectContextPreserved, map[string]string{"path": "documentation/project-context.md"})
+		if !strings.Contains(out, want) {
+			t.Errorf("stdout = %q, want %q", out, want)
+		}
+	})
+}
+
 func TestCreateSeedsDetectedProfileViaCLI(t *testing.T) {
 	project := t.TempDir()
 	writeCLIFile(t, project, "go.mod", "module example\n")

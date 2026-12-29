@@ -106,6 +106,44 @@ func TestConfigureMovesOwnedProjectContextWhenDocsChange(t *testing.T) {
 	}
 }
 
+func TestConfigureSeedsProjectContextWhenDocsAreEnabled(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	snapshot := docsSnapshot(t)
+	createRequest := request(t, project, setup.Answers{
+		Host: "opencode", Name: "doc-app", Description: "Doc app", Domain: "Testing",
+		BasePackage: "N/A", NoDocs: true, NoDecisions: true, Bundles: []string{"dev"},
+		ContentLanguage: "en",
+	})
+	createRequest.Snapshot = snapshot
+	if _, err := Create(createRequest); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, "docs", "project-context.md")); !os.IsNotExist(err) {
+		t.Fatalf("project context exists before docs are enabled: %v", err)
+	}
+
+	configureRequest := request(t, project, setup.Answers{Docs: "docs", Decisions: "adr"})
+	configureRequest.Snapshot = snapshot
+	if _, err := Configure(configureRequest); err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, "docs", "project-context.md")); err != nil {
+		t.Errorf("project context was not seeded: %v", err)
+	}
+	entry, ok := readManifestFile(t, project, "docs/project-context.md")
+	if !ok || entry.Layer != state.LayerOwned {
+		t.Errorf("entry = %+v, want owned", entry)
+	}
+	report, err := Check(CheckRequest{Project: project, Snapshot: snapshot})
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if report.ContextMissing != "" || report.Recommendations != 0 {
+		t.Errorf("check = %+v, want a green project", report)
+	}
+}
+
 func TestCheckAndDoctorReportMissingProjectContext(t *testing.T) {
 	project := t.TempDir()
 	snapshot := docsSnapshot(t)
