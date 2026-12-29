@@ -8,7 +8,7 @@ configuration templates it needs from here.
 |---|---|---|
 | OpenCode | `opencode/opencode.json` | `opencode.json` and `.opencode/agents/` |
 | Claude Code | *(no dedicated template yet)* | `.claude/agents/`; `CLAUDE.md` points to `AGENTS.md` |
-| Cursor | *(no dedicated template yet)* | `.cursor/agents/` |
+| Cursor | `cursor/mcp.json` | `.cursor/agents/` and `.cursor/mcp.json` **only if missing**; it reads `AGENTS.md` and `.agents/skills/` natively |
 | Codex | *(no dedicated template yet)* | No subagents; reads `AGENTS.md` and `.agents/skills/` |
 
 The host strategy and registry live in the `atlasctl` engine, not in this payload. Adding a new host
