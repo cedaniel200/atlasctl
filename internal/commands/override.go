@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/cedaniel200/atlasctl/internal/fsutil"
+	"github.com/cedaniel200/atlasctl/internal/spec"
 	"github.com/cedaniel200/atlasctl/internal/state"
 )
 
@@ -43,6 +44,9 @@ func Override(request OverrideRequest) (OverrideResult, error) {
 	}
 	if existing == nil {
 		return OverrideResult{}, ErrNotConfigured
+	}
+	if _, err := spec.Resolve(existing.SpecEngine, request.Project); err != nil {
+		return OverrideResult{}, err
 	}
 	if manifest == nil {
 		return OverrideResult{}, errors.New("commands: manifest is missing; run apply first")

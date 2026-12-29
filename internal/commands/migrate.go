@@ -95,6 +95,9 @@ func Migrate(request MigrateRequest) (MigrateResult, error) {
 		return MigrateResult{}, migrationError(err)
 	}
 	if loadedState.SchemaVersion == state.SchemaVersion && loadedManifest.SchemaVersion == state.SchemaVersion {
+		if _, err := spec.Resolve(loadedState.SpecEngine, request.Project); err != nil {
+			return MigrateResult{}, migrationError(err)
+		}
 		return MigrateResult{Already: true, State: loadedState, Manifest: loadedManifest}, nil
 	}
 	if loadedState.SchemaVersion != 1 || loadedManifest.SchemaVersion != 1 {

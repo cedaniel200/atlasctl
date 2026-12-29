@@ -307,31 +307,49 @@ func TestDoctorReportsSpecCLIApplicability(t *testing.T) {
 	if !report.Spec.CLIApplicable {
 		t.Error("openspec CLI applicability = false, want true")
 	}
-	if report.Spec.Error != "" {
-		t.Errorf("spec error = %q, want none", report.Spec.Error)
+	if report.Spec.CLIFound {
+		t.Error("openspec CLI found with an empty environment, want not found")
+	}
+	if report.NextAction != "install-spec-cli" {
+		t.Errorf("next action = %q, want install-spec-cli", report.NextAction)
 	}
 }
 
-func TestDoctorReportsInvalidSpecInsteadOfFailing(t *testing.T) {
+func TestDoctorStopsOnUnknownSpecEngineWithoutWriting(t *testing.T) {
 	project := t.TempDir()
 	if _, err := Create(request(t, project, setup.Answers{Host: "opencode"})); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
+	statePath := filepath.Join(project, ".atlas", "state.json")
 	written := readState(t, project)
-	written.SpecEngine = state.SpecEngine{ID: "unknown"}
-	if err := state.Save(filepath.Join(project, ".atlas", "state.json"), written); err != nil {
+	written.SpecEngine = state.SpecEngine{ID: "bogus", Root: "spec"}
+	if err := state.Save(statePath, written); err != nil {
 		t.Fatalf("state.Save() error = %v", err)
 	}
-
-	report, err := Doctor(DoctorRequest{Project: project, Getenv: emptyEnv})
+	stateBefore, err := os.ReadFile(statePath)
 	if err != nil {
-		t.Fatalf("Doctor() error = %v", err)
+		t.Fatalf("ReadFile(state) error = %v", err)
 	}
-	if report.Spec.Error == "" {
-		t.Error("spec error = empty, want the unknown adapter reported")
+	manifestPath := filepath.Join(project, ".atlas", "manifest.json")
+	manifestBefore, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatalf("ReadFile(manifest) error = %v", err)
 	}
-	if report.NextAction != "review" {
-		t.Errorf("next action = %q, want review", report.NextAction)
+
+	_, err = Doctor(DoctorRequest{Project: project, Getenv: emptyEnv})
+	if err == nil {
+		t.Fatal("Doctor() error = nil, want the unknown adapter rejected")
+	}
+	for _, want := range []string{"unknown spec engine", "bogus", "openspec", "none"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %q, want %q", err, want)
+		}
+	}
+	if got, err := os.ReadFile(statePath); err != nil || string(got) != string(stateBefore) {
+		t.Errorf("doctor changed the state (%v)", err)
+	}
+	if got, err := os.ReadFile(manifestPath); err != nil || string(got) != string(manifestBefore) {
+		t.Errorf("doctor changed the manifest (%v)", err)
 	}
 }
 

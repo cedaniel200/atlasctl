@@ -319,9 +319,12 @@ type Hooks struct {
 	Installed bool `json:"installed"`
 }
 
-// Content records the version of the content the project was built from.
+// Content records the versions of the content the project was built from.
+// BundleVersion keeps the version of the first active bundle for backward
+// compatibility; BundleVersions records every active bundle and its version.
 type Content struct {
-	BundleVersion string `json:"bundle_version"`
+	BundleVersion  string            `json:"bundle_version"`
+	BundleVersions map[string]string `json:"bundle_versions,omitempty"`
 }
 
 // Architecture records the project's stance and any notes the human provided.

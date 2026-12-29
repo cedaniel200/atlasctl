@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -97,6 +98,7 @@ func Validate(request Request) error {
 
 func execute(request Request) (*Report, error) {
 	report := &Report{}
+	var deleted []string
 	for _, action := range request.Plan.Actions {
 		switch action.Kind {
 		case plan.Create, plan.Update:
@@ -120,6 +122,7 @@ func execute(request Request) (*Report, error) {
 				return nil, fmt.Errorf("apply: %w", err)
 			}
 			report.Pruned = append(report.Pruned, action.Path)
+			deleted = append(deleted, action.Path)
 		case plan.Keep:
 			report.Conserved = append(report.Conserved, action.Path)
 		default:
@@ -146,6 +149,11 @@ func execute(request Request) (*Report, error) {
 			report.Pruned = append(report.Pruned, directory)
 		}
 	}
+	if len(deleted) > 0 {
+		if err := pruneEmptyParents(request.Root, deleted, request.Allowed); err != nil {
+			return nil, fmt.Errorf("apply: %w", err)
+		}
+	}
 	report.Dropped = append(report.Dropped, request.Plan.Dropped...)
 
 	sort.Strings(report.Updated)
@@ -157,6 +165,55 @@ func execute(request Request) (*Report, error) {
 	sort.Strings(report.Preserved)
 	sort.Strings(report.Dropped)
 	return report, nil
+}
+
+// pruneEmptyParents removes directories that became empty because their files
+// were deleted. It only walks ancestors inside the project that are authorized
+// routes, and it never removes the root, .git, or .atlas itself; a directory
+// with remaining entries stays.
+func pruneEmptyParents(root string, deleted, allowed []string) error {
+	routes, err := normalizeRoutes(allowed)
+	if err != nil {
+		return err
+	}
+	for _, deletedPath := range deleted {
+		parent := path.Dir(deletedPath)
+		for parent != "." && parent != "/" && parent != "" {
+			if parent == ".git" || parent == ".atlas" || strings.HasPrefix(parent, ".git/") {
+				break
+			}
+			if !isAuthorized(parent, routes) {
+				break
+			}
+			absolute, err := fsutil.SafeJoin(root, parent)
+			if err != nil {
+				return err
+			}
+			info, err := os.Lstat(absolute)
+			if errors.Is(err, fs.ErrNotExist) {
+				parent = path.Dir(parent)
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+				break
+			}
+			entries, err := os.ReadDir(absolute)
+			if err != nil {
+				return err
+			}
+			if len(entries) > 0 {
+				break
+			}
+			if err := os.Remove(absolute); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			parent = path.Dir(parent)
+		}
+	}
+	return nil
 }
 
 // removeLegacyDir deletes a legacy directory only when every entry it holds is

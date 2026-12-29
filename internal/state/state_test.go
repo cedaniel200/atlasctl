@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -38,6 +39,59 @@ func sampleState(t *testing.T) *State {
 		Architecture:   Architecture{Stance: "custom", Notes: "meta-workspace"},
 		Tools:          Tools{LibsResearch: "context7", Memory: "engram"},
 		Preferences:    map[string]string{"openspec": "ask"},
+	}
+}
+
+func TestStateBundleVersionsRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".atlas", "state.json")
+	original := sampleState(t)
+	original.Content.BundleVersions = map[string]string{"core": "0.6.1", "dev": "0.6.2"}
+	if err := Save(path, original); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if loaded.Content.BundleVersion != "0.6.0" {
+		t.Errorf("primary bundle version = %q, want 0.6.0", loaded.Content.BundleVersion)
+	}
+	if got, want := loaded.Content.BundleVersions, original.Content.BundleVersions; !reflect.DeepEqual(got, want) {
+		t.Errorf("bundle versions = %v, want %v", got, want)
+	}
+}
+
+func TestLoadV2WithoutBundleVersionsKeepsLegacyVersion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	data := `{"schema_version":2,"engine_version":"0.6.0","content":{"bundle_version":"0.6.0"}}`
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if loaded.Content.BundleVersion != "0.6.0" {
+		t.Errorf("bundle version = %q, want 0.6.0", loaded.Content.BundleVersion)
+	}
+	if loaded.Content.BundleVersions != nil {
+		t.Errorf("bundle versions = %v, want nil for an old state", loaded.Content.BundleVersions)
+	}
+}
+
+func TestManifestBundleVersionsRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".atlas", "manifest.json")
+	original := sampleManifest(t)
+	original.BundleVersions = map[string]string{"core": "0.6.1", "dev": "0.6.2"}
+	if err := SaveManifest(path, original); err != nil {
+		t.Fatalf("SaveManifest() error = %v", err)
+	}
+	loaded, err := LoadManifest(path)
+	if err != nil {
+		t.Fatalf("LoadManifest() error = %v", err)
+	}
+	if !reflect.DeepEqual(loaded.BundleVersions, original.BundleVersions) {
+		t.Errorf("manifest bundle versions = %v, want %v", loaded.BundleVersions, original.BundleVersions)
 	}
 }
 

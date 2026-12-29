@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -28,6 +27,7 @@ const SetupProfile = "profile"
 type CheckRequest struct {
 	Project  string
 	Snapshot string
+	Getenv   func(string) string
 }
 
 // SetupStatus is one setup identifier, its resolved value and whether it is
@@ -65,12 +65,11 @@ type FileStatus struct {
 	Executable bool
 }
 
-// SpecStatus reports the resolved specification adapter. Doctor also fills the
-// external CLI fields.
+// SpecStatus reports the resolved specification adapter and, when the adapter
+// delegates to an external CLI, whether that CLI is on the declared PATH.
 type SpecStatus struct {
 	ID            string
 	Root          string
-	Error         string
 	CLIApplicable bool
 	CLIPath       string
 	CLIFound      bool
@@ -203,7 +202,10 @@ func Check(request CheckRequest) (CheckReport, error) {
 	if err != nil {
 		return CheckReport{}, err
 	}
-	report.Spec = SpecStatus{ID: adapter.ID(), Root: adapter.Root()}
+	report.Spec = inspectSpecAdapter(adapter, request.Getenv)
+	if report.Spec.CLIApplicable && !report.Spec.CLIFound {
+		report.Recommendations++
+	}
 	layout, err := spec.ResolveLayout(existing.Layout)
 	if err != nil {
 		return CheckReport{}, err
@@ -411,6 +413,7 @@ type DoctorReport struct {
 	OverrideError          string
 	VersionError           string
 	BundleVersion          string
+	BundleVersions         map[string]string
 	MigrationRequired      bool
 	ContextMissing         string
 	NotConfigured          bool
@@ -441,14 +444,15 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 	}
 
 	report := DoctorReport{
-		State:         existing,
-		Manifest:      manifest,
-		Host:          existing.Host,
-		Setup:         existing.Setup,
-		Profile:       existing.Profile,
-		Stacks:        stackStatuses(request.Project, existing),
-		BundleVersion: existing.Content.BundleVersion,
-		Lock:          lock,
+		State:          existing,
+		Manifest:       manifest,
+		Host:           existing.Host,
+		Setup:          existing.Setup,
+		Profile:        existing.Profile,
+		Stacks:         stackStatuses(request.Project, existing),
+		BundleVersion:  existing.Content.BundleVersion,
+		BundleVersions: existing.Content.BundleVersions,
+		Lock:           lock,
 	}
 	if needsMigration(existing, manifest) {
 		report.MigrationRequired = true
@@ -507,21 +511,9 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 
 	adapter, err := spec.Resolve(existing.SpecEngine, request.Project)
 	if err != nil {
-		report.Spec = SpecStatus{
-			ID:    existing.SpecEngine.ID,
-			Root:  existing.SpecEngine.Root,
-			Error: err.Error(),
-		}
-	} else {
-		report.Spec = SpecStatus{ID: adapter.ID(), Root: adapter.Root()}
-		if binary := spec.Binary(adapter); binary != "" {
-			report.Spec.CLIApplicable = true
-			if path, err := exec.LookPath(binary); err == nil {
-				report.Spec.CLIPath = path
-				report.Spec.CLIFound = true
-			}
-		}
+		return DoctorReport{}, err
 	}
+	report.Spec = inspectSpecAdapter(adapter, request.Getenv)
 
 	layout, err := spec.ResolveLayout(existing.Layout)
 	if err != nil {
@@ -543,13 +535,28 @@ func missingStackProfile(stacks []StackStatus) bool {
 	return false
 }
 
+// inspectSpecAdapter reports the adapter and probes its external CLI through
+// the injected environment so tests never depend on the host PATH.
+func inspectSpecAdapter(adapter spec.Adapter, getenv func(string) string) SpecStatus {
+	status := SpecStatus{ID: adapter.ID(), Root: adapter.Root()}
+	if binary := spec.Binary(adapter); binary != "" {
+		status.CLIApplicable = true
+		if path, found := spec.FindOnPath(binary, getenv); found {
+			status.CLIPath = path
+			status.CLIFound = true
+		}
+	}
+	return status
+}
+
 // nextAction recommends the next command without changing anything. A foreign
-// hooks path needs a human decision, not an automatic application.
+// hooks path needs a human decision, not an automatic application; a missing
+// external CLI is reported as an action to install it on PATH.
 func nextAction(report DoctorReport) string {
 	switch {
 	case report.VersionError != "":
 		return "review"
-	case report.Spec.Error != "" || report.LayoutError != "":
+	case report.LayoutError != "":
 		return "review"
 	case report.Hooks.Repository && report.Hooks.PathState == hooks.PathForeign:
 		return "review"
@@ -557,6 +564,8 @@ func nextAction(report DoctorReport) string {
 		return "review"
 	case hasStaleOverride(report.Overrides):
 		return "review"
+	case report.Spec.CLIApplicable && !report.Spec.CLIFound:
+		return "install-spec-cli"
 	case report.ContextMissing != "":
 		return "apply"
 	case len(report.Drift) > 0:

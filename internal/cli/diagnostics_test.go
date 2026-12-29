@@ -554,27 +554,37 @@ func TestDoctorReportsDriftAndRecommendsApply(t *testing.T) {
 	}
 }
 
-func TestDoctorReportsInvalidSpecWithoutFailing(t *testing.T) {
+func TestDoctorFailsOnUnknownSpecWithoutWriting(t *testing.T) {
 	project := t.TempDir()
 	if _, _, code := runProject(t, project, "create", "--host", "opencode"); code != ExitOK {
 		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
 	}
 	written := cliState(t, project)
-	written.SpecEngine = state.SpecEngine{ID: "unknown"}
+	written.SpecEngine = state.SpecEngine{ID: "bogus", Root: "spec"}
 	if err := state.Save(filepath.Join(project, ".atlas", "state.json"), written); err != nil {
 		t.Fatalf("state.Save() error = %v", err)
 	}
+	stateBefore := readCLIFile(t, project, ".atlas/state.json")
+	manifestBefore := readCLIFile(t, project, ".atlas/manifest.json")
 
 	out, errOut, code := runProject(t, project, "--lang", "es", "doctor")
-	if code != ExitOK {
-		t.Fatalf("doctor exit code = %d, want %d: %s", code, ExitOK, errOut)
+	if code != ExitError {
+		t.Fatalf("doctor exit code = %d, want %d: %s", code, ExitError, errOut)
+	}
+	if out != "" {
+		t.Errorf("stdout = %q, want empty on execution error", out)
 	}
 	catalog := i18n.New(i18n.Spanish)
-	if !strings.Contains(out, "unknown") {
-		t.Errorf("stdout = %q, want the invalid adapter named", out)
+	if want := catalog.T(MsgDoctorFailed, map[string]string{
+		"error": `spec: unknown spec engine "bogus"; supported: openspec, none`,
+	}); !strings.Contains(errOut, want) {
+		t.Errorf("stderr = %q, want %q", errOut, want)
 	}
-	if want := catalog.T(MsgDoctorNextReview, nil); !strings.Contains(out, want) {
-		t.Errorf("stdout = %q, want %q", out, want)
+	if got := readCLIFile(t, project, ".atlas/state.json"); got != stateBefore {
+		t.Error("doctor changed the state")
+	}
+	if got := readCLIFile(t, project, ".atlas/manifest.json"); got != manifestBefore {
+		t.Error("doctor changed the manifest")
 	}
 }
 

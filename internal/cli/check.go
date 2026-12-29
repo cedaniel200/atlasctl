@@ -20,7 +20,7 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 		return reportUsageError(catalog, env.Stderr, usageErr)
 	}
 
-	report, err := commands.Check(commands.CheckRequest{Project: env.Project, Snapshot: snapshot})
+	report, err := commands.Check(commands.CheckRequest{Project: env.Project, Snapshot: snapshot, Getenv: env.Getenv})
 	if err != nil {
 		if errors.Is(err, commands.ErrNotConfigured) {
 			fmt.Fprintln(env.Stderr, catalog.T(MsgCheckNotConfigured, nil))
@@ -87,6 +87,9 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 	fmt.Fprintln(env.Stdout, dispatcherLine(catalog, report.Dispatcher))
 	fmt.Fprintln(env.Stdout, hooksLine(catalog, report.Hooks))
 	fmt.Fprintln(env.Stdout, specLine(catalog, report.Spec))
+	if report.Spec.CLIApplicable && !report.Spec.CLIFound {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckSpecCLIMissing, nil))
+	}
 	fmt.Fprintln(env.Stdout, layoutLine(catalog, report.Layout.Docs, report.Layout.Decisions))
 	if report.ContextMissing != "" {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckContextMissing, map[string]string{"path": report.ContextMissing}))

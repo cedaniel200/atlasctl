@@ -215,7 +215,7 @@ func TestDocumentMapTableShowsBothModes(t *testing.T) {
 		"| Artifact | With a spec engine | Without a spec engine |",
 		"|---|---|---|",
 		"| Behavior specifications | `openspec/specs` | N/A — no specs directory |",
-		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | `openspec/changes/<change>/` | `openspec/changes/<change>/` |",
+		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | `openspec/changes/<change>/` | `openspec/changes/<change>/` (evidence only; no proposal, specs or tasks) |",
 		"| Durable decisions | `adr` | `adr` |",
 		"| Project context | `docs/project-context.md` | `docs/project-context.md` |",
 		"| Documentation | `docs` | `docs` |",
@@ -254,7 +254,7 @@ func TestDocumentMapTableWithNoneEngineKeepsChanges(t *testing.T) {
 	}
 	for _, want := range []string{
 		"| Behavior specifications | `N/A` | N/A — no specs directory |",
-		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | `changes/<change>/` | `changes/<change>/` |",
+		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | `changes/<change>/` | `changes/<change>/` (evidence only; no proposal, specs or tasks) |",
 	} {
 		if !strings.Contains(string(output), want) {
 			t.Errorf("table = %q, want %q", output, want)

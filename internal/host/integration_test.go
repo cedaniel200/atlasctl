@@ -195,6 +195,9 @@ func TestHostChangeKeepsOwnedAndOverrides(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, ".opencode", "agents", "analyst.md")); !os.IsNotExist(err) {
 		t.Errorf("old host adapter was not removed: %v", err)
 	}
+	if _, err := os.Stat(filepath.Join(root, ".opencode", "agents")); !os.IsNotExist(err) {
+		t.Errorf("empty old host agent directory survived: %v", err)
+	}
 	if !contains(report.Pruned, ".opencode/agents/analyst.md") {
 		t.Errorf("Pruned = %v, want the old adapter", report.Pruned)
 	}
