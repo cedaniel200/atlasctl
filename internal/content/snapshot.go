@@ -218,3 +218,30 @@ func Checksum(data []byte) string {
 	sum := sha256.Sum256(normalized)
 	return hex.EncodeToString(sum[:])
 }
+
+// Map returns a copy of the snapshot with each file transformed. The sha256 is
+// recomputed from the transformed data; bundle and path are preserved by the
+// caller's transform.
+func (s *Snapshot) Map(transform func(File) (File, error)) (*Snapshot, error) {
+	result := &Snapshot{
+		bundles: append([]Bundle(nil), s.bundles...),
+		files:   make([]File, 0, len(s.files)),
+		byRef:   make(map[string]File, len(s.files)),
+	}
+	for _, file := range s.files {
+		mapped, err := transform(file)
+		if err != nil {
+			return nil, err
+		}
+		if mapped.Bundle == "" {
+			mapped.Bundle = file.Bundle
+		}
+		if mapped.Path == "" {
+			mapped.Path = file.Path
+		}
+		mapped.SHA256 = Checksum(mapped.Data)
+		result.files = append(result.files, mapped)
+		result.byRef[mapped.Ref()] = mapped
+	}
+	return result, nil
+}

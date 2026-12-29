@@ -12,6 +12,10 @@ import (
 type legacyState struct {
 	BootstrapVersion int               `json:"bootstrap_version"`
 	TemplateVersion  string            `json:"template_version"`
+	Name             string            `json:"name"`
+	Description      string            `json:"description"`
+	Domain           string            `json:"domain"`
+	BasePackage      string            `json:"base_package"`
 	Status           string            `json:"status"`
 	Host             string            `json:"host"`
 	HostSource       string            `json:"host_source"`
@@ -51,6 +55,10 @@ func (l legacyState) toState() (*State, error) {
 	return &State{
 		SchemaVersion: 1,
 		EngineVersion: l.TemplateVersion,
+		Name:          l.Name,
+		Description:   l.Description,
+		Domain:        l.Domain,
+		BasePackage:   l.BasePackage,
 		Bundles:       []string{"dev"},
 		Setup:         Setup{Complete: complete, Pending: []string{}},
 		Host: Host{
