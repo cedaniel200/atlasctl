@@ -183,20 +183,45 @@ explore → propose → apply → QA → review → close
 > **Stacks:** `state.stacks` declares the active stacks; the engine renders the role sources from
 > `.atlas/agents/`. Per-stack variants and pack activation in 0.6 are TBD.
 
+### Change size and pre-freeze review
+
+Classify every change when it opens as `trivial`, `normal` or `large`. Raise the level when a risk
+signal appears (security, data or a published contract); lowering it requires human approval. Size
+decides how many artifacts are written and how the pre-freeze review runs; it never decides whether an
+ADR is needed.
+
+| Size | When | Artifacts | Pre-freeze review |
+|---|---|---|---|
+| `trivial` | docs or maintenance only | none: no `proposal`, `specs` or `tasks`; only the PR review | none |
+| `normal` | behavior without security, data or published contract | `proposal`, `specs`, `tasks` | one round |
+| `large` | crosses a boundary or adds an external dependency; or a risk signal | `proposal`, `specs`, `design`, `tasks` | two rounds from the start |
+
+- The package is reviewed **once** before the human gate. If the change touches code or executable
+  configuration, `reviewer` (coherence, scope, risk) and `engineer` (feasibility, sizing) review in
+  parallel. If it does not touch code, `reviewer` reviews alone and the `analyst` declares in one line
+  why `engineer` was omitted; `engineer` may still be consulted on a concrete feasibility doubt.
+- After two rounds with open blockers, stop and the human decides whether to adjust the scope or
+  abandon the change.
+
 ### Gates
 
-These gates bind **every agent**, whatever role it plays. A request is not an approval: before implementing
-anything, the change package must exist and the human must have approved it.
+These gates bind **every agent**, whatever role it plays. A request is not an approval: before
+implementing anything, the change package must exist and the human must have approved it.
 
-The `analyst` orchestrates by default and stops at:
+There are **exactly four human gates**; the start of QA and the pre-freeze review are agent loops, not
+gates:
 
-1. Approval of each OpenSpec artifact.
+1. Approval of the artifact package.
 2. **Start of implementation** (can be resumed in another session).
-3. Start of QA (consumes an environment).
-4. Pull request creation.
-5. Archive approval and merge (always the user).
+3. **PR review** (the human reviews once; the merge never happens without it).
+4. Archive approval and merge (always the user).
 
-In `manual` mode, the user invokes each phase; the `analyst` checks that no gate is skipped.
+Without a specification engine (`spec_engine: none`) no `proposal`, `specs` or `tasks` are written:
+gates 1 and 2 collapse into the PR review, leaving **two gates**. Enabling OpenSpec later restores the
+four gates without touching installed content.
+
+The `analyst` orchestrates by default and stops at these gates. In `manual` mode, the user invokes each
+phase; the `analyst` checks that no gate is skipped.
 
 ### Close
 

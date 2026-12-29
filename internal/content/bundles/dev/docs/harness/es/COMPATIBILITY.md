@@ -39,7 +39,8 @@ cambia el prompt canónico y vuelve a aplicar.
 Los hooks Git viven en `.atlas/hooks/` y se conectan con `core.hooksPath`. El motor reconcilia el
 despachador en `apply`; `atlasctl doctor` informa de la ruta, el despachador y `guards.d`.
 
-- Una ruta de hooks de otra herramienta se reporta y nunca se cambia.
+- Una ruta de hooks de otra herramienta se reporta y nunca se cambia; para encadenarla, tu hook llama
+  a `.atlas/hooks/pre-commit` al final.
 - Sin repositorio Git, los hooks no pueden estar activos; `doctor` lo dice.
 - No hacen falta scripts Node.
 

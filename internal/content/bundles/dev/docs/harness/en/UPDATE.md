@@ -49,6 +49,8 @@ There are no conflict files. A divergent `base` is reported and kept; move an in
   overwrite an existing profile without `--force`.
 - `atlasctl apply` reconciles the hook dispatcher. `atlasctl doctor` reports `core.hooksPath`,
   the dispatcher and `guards.d`; a hooks path owned by another tool is reported and never changed.
+  To chain it, have your hook (for example `.githooks/pre-commit`) call `.atlas/hooks/pre-commit` at
+  the end.
 
 ## What it does not do
 
