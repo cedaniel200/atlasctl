@@ -27,7 +27,9 @@ func TestCheckSucceedsWithoutRecommendations(t *testing.T) {
 	project := t.TempDir()
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
-		"--host", "opencode", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
 	)
 	if code != ExitOK {
 		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
@@ -61,7 +63,7 @@ func TestCheckReportsPendingAndDispatcherPermission(t *testing.T) {
 	for id, args := range map[string]map[string]string{
 		MsgCheckStatePending:         nil,
 		MsgCheckDispatcherPermission: nil,
-		MsgCheckSummaryFindings:      {"count": "5"},
+		MsgCheckSummaryFindings:      {"count": "8"},
 	} {
 		if want := catalog.T(id, args); !strings.Contains(out, want) {
 			t.Errorf("stdout = %q, want %q", out, want)
@@ -126,7 +128,9 @@ func TestApplyRestoresDispatcherAndCheckConfirms(t *testing.T) {
 	project := t.TempDir()
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
-		"--host", "opencode", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
 	)
 	if code != ExitOK {
 		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
@@ -162,7 +166,9 @@ func TestDoctorViaCLI(t *testing.T) {
 	project := t.TempDir()
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
-		"--host", "opencode", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
 	)
 	if code != ExitOK {
 		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
@@ -276,7 +282,9 @@ func TestDoctorReportsManifestMissingAndNextApply(t *testing.T) {
 	project := t.TempDir()
 	_, _, code := runProject(t, project,
 		"--lang", "es", "create",
-		"--host", "opencode", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+		"--host", "opencode", "--name", "demo", "--description", "Demo project",
+		"--domain", "Testing", "--package", "N/A",
+		"--docs", "docs", "--no-decisions", "--bundle", "dev",
 	)
 	if code != ExitOK {
 		t.Fatalf("create exit code = %d, want %d", code, ExitOK)

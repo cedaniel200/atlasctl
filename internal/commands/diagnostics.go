@@ -163,6 +163,10 @@ func setupStatuses(existing *state.State) []SetupStatus {
 		{ID: setup.PendingDocs, Value: existing.Layout.Docs, Pending: pending[setup.PendingDocs]},
 		{ID: setup.PendingDecisions, Value: decisions, Pending: pending[setup.PendingDecisions]},
 		{ID: setup.PendingBundles, Value: joinValues(existing.Bundles), Pending: pending[setup.PendingBundles]},
+		{ID: setup.PendingName, Value: existing.Name, Pending: pending[setup.PendingName]},
+		{ID: setup.PendingDescription, Value: existing.Description, Pending: pending[setup.PendingDescription]},
+		{ID: setup.PendingDomain, Value: existing.Domain, Pending: pending[setup.PendingDomain]},
+		{ID: setup.PendingPackage, Value: existing.BasePackage, Pending: pending[setup.PendingPackage]},
 		{ID: SetupProfile, Value: existing.Profile},
 	}
 }

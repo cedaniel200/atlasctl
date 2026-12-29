@@ -25,26 +25,30 @@ func TestCheckReportsPendingSetupAsState(t *testing.T) {
 	}
 	wantIDs := []string{
 		setup.PendingHost, setup.PendingLanguage, setup.PendingDocs,
-		setup.PendingDecisions, setup.PendingBundles, SetupProfile,
+		setup.PendingDecisions, setup.PendingBundles, setup.PendingName,
+		setup.PendingDescription, setup.PendingDomain, setup.PendingPackage, SetupProfile,
 	}
 	if len(report.Setup) != len(wantIDs) {
-		t.Fatalf("setup = %+v, want the six identifiers", report.Setup)
+		t.Fatalf("setup = %+v, want the ten identifiers", report.Setup)
 	}
 	for index, id := range wantIDs {
 		if report.Setup[index].ID != id {
 			t.Errorf("setup[%d].ID = %q, want %q", index, report.Setup[index].ID, id)
 		}
 	}
-	for _, item := range report.Setup[:5] {
-		if !item.Pending {
-			t.Errorf("%s is not pending", item.ID)
+	for _, index := range []int{0, 1, 2, 3, 4, 6, 7, 8} {
+		if !report.Setup[index].Pending {
+			t.Errorf("%s is not pending", report.Setup[index].ID)
 		}
 	}
-	if report.Setup[5].Pending {
+	if report.Setup[5].Pending || report.Setup[5].Value == "" {
+		t.Errorf("name = %+v, want the directory default", report.Setup[5])
+	}
+	if report.Setup[9].Pending {
 		t.Error("profile must never be a setup question")
 	}
-	if report.Recommendations != 5 {
-		t.Errorf("recommendations = %d, want the five pending questions", report.Recommendations)
+	if report.Recommendations != 8 {
+		t.Errorf("recommendations = %d, want the eight pending questions", report.Recommendations)
 	}
 	if len(report.Files) != 0 {
 		t.Errorf("files = %+v, want no drift in a fresh project", report.Files)
@@ -343,7 +347,8 @@ func TestDoctorRecommendsTheNextAction(t *testing.T) {
 	t.Run("apply", func(t *testing.T) {
 		project := t.TempDir()
 		req := request(project, setup.Answers{
-			Host: "opencode", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+			Host: "opencode", Name: "demo", Description: "Demo", Domain: "Testing", BasePackage: "N/A",
+			Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
 		})
 		req.LangSet = true
 		req.CLILanguage = "es"
@@ -365,7 +370,8 @@ func TestDoctorRecommendsTheNextAction(t *testing.T) {
 	t.Run("none", func(t *testing.T) {
 		project := t.TempDir()
 		req := request(project, setup.Answers{
-			Host: "opencode", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+			Host: "opencode", Name: "demo", Description: "Demo", Domain: "Testing", BasePackage: "N/A",
+			Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
 		})
 		req.LangSet = true
 		req.CLILanguage = "es"

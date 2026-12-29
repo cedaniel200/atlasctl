@@ -128,5 +128,9 @@
   "profile.exists": "{path} already exists; use --force to overwrite it.",
   "profile.proposal_only": "Proposal only; nothing was written.",
   "profile.not_configured": "The project is not configured; run create or adopt first.",
-  "profile.failed": "Could not detect or write the profile: {error}"
+  "profile.failed": "Could not detect or write the profile: {error}",
+  "setup.prompt.name": "project name [{default}]: ",
+  "setup.prompt.description": "one-line description (empty to leave pending) [{default}]: ",
+  "setup.prompt.domain": "domain summary (empty to leave pending) [{default}]: ",
+  "setup.prompt.package": "base package (N/A if not applicable) [{default}]: "
 }
