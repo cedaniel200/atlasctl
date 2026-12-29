@@ -22,6 +22,16 @@ type Input struct {
 	Snapshot       *content.Snapshot
 	Bundles        []string
 	OptionalAgents []string
+	Stacks         []Stack
+}
+
+// Stack is the deterministic data a per-stack adapter needs. It is built from
+// the project state and profile, never from a model call.
+type Stack struct {
+	ID       string
+	Profile  string
+	Paths    []string
+	Commands map[string]string
 }
 
 // Strategy generates the adapters of one host. Artifacts is pure: it reads the

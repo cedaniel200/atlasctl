@@ -105,6 +105,21 @@ func renderAgents(input Input, id string, caps Capabilities, frontmatter func(na
 		if optional[file.name] && !containsRole(input.OptionalAgents, file.name) {
 			continue
 		}
+		if file.name == "engineer" && len(input.Stacks) > 0 {
+			for _, stack := range input.Stacks {
+				name := "engineer-" + stack.ID
+				description := describe(file.data, file.name) + " (" + stack.ID + ")"
+				data := append([]byte(frontmatter(name, description)), file.data...)
+				data = append(data, []byte(stackBlock(stack))...)
+				generated = append(generated, plan.Generated{
+					Path:   path.Join(caps.AgentsDir, name+".md"),
+					Bundle: file.bundle,
+					Origin: "host:" + id,
+					Data:   data,
+				})
+			}
+			continue
+		}
 		data := append([]byte(frontmatter(file.name, describe(file.data, file.name))), file.data...)
 		generated = append(generated, plan.Generated{
 			Path:   path.Join(caps.AgentsDir, file.name+".md"),
@@ -114,6 +129,45 @@ func renderAgents(input Input, id string, caps Capabilities, frontmatter func(na
 		})
 	}
 	return generated, nil
+}
+
+func stackBlock(stack Stack) string {
+	return "\n---\n\n## Stack `" + stack.ID + "`\n\n" +
+		"- **Profile:** `" + textOrTBD(stack.Profile) + "`\n" +
+		"- **Paths:** " + stackPaths(stack.Paths) + "\n" +
+		"- **Commands:** install `" + stackCommand(stack.Commands, "install") +
+		"` · build `" + stackCommand(stack.Commands, "build") +
+		"` · run `" + stackCommand(stack.Commands, "run") +
+		"` · test `" + stackCommand(stack.Commands, "test") +
+		"` · lint `" + stackCommand(stack.Commands, "lint") +
+		"` · quality `" + stackCommand(stack.Commands, "quality") + "`\n"
+}
+
+func stackCommand(commands map[string]string, name string) string {
+	value := strings.TrimSpace(commands[name])
+	if value == "" {
+		return "TBD"
+	}
+	return value
+}
+
+func stackPaths(paths []string) string {
+	if len(paths) == 0 {
+		return "` . `"
+	}
+	parts := make([]string, 0, len(paths))
+	for _, value := range paths {
+		parts = append(parts, "`"+value+"`")
+	}
+	return strings.Join(parts, ", ")
+}
+
+func textOrTBD(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "TBD"
+	}
+	return value
 }
 
 // renderCommands copies command markdown as published. Its frontmatter is valid

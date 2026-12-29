@@ -7,7 +7,12 @@ package setup
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 
+	"github.com/cedaniel200/atlasctl/internal/fsutil"
 	"github.com/cedaniel200/atlasctl/internal/host"
 	"github.com/cedaniel200/atlasctl/internal/i18n"
 	"github.com/cedaniel200/atlasctl/internal/spec"
@@ -32,6 +37,13 @@ type Answers struct {
 	Bundles     []string
 	Preset      string
 	Profile     string
+	Stacks      []StackAnswer
+}
+
+// StackAnswer is one explicit --stack <id>=<path> declaration.
+type StackAnswer struct {
+	ID   string
+	Path string
 }
 
 // Request is the input of a setup resolution.
@@ -95,11 +107,8 @@ func Resolve(request Request) (Result, error) {
 	if err := resolveProjectData(request, &resolved, pending); err != nil {
 		return Result{}, err
 	}
-	resolved.Profile = resolveProfile(request, pending)
-	if pending[PendingStack] {
-		resolved.Stacks = nil
-	} else if resolved.Profile != "" && len(resolved.Stacks) == 0 {
-		resolved.Stacks = []string{resolved.Profile}
+	if err := resolveStacks(request, &resolved, pending); err != nil {
+		return Result{}, err
 	}
 	if err := resolveDocs(request, &resolved, pending); err != nil {
 		return Result{}, err
@@ -218,25 +227,172 @@ func resolveLanguage(request Request, resolved *state.State, pending map[string]
 	return nil
 }
 
-func resolveProfile(request Request, pending map[string]bool) string {
-	if request.Answers.Profile != "" {
-		delete(pending, PendingStack)
-		return request.Answers.Profile
+func resolveStacks(request Request, resolved *state.State, pending map[string]bool) error {
+	stacks := state.Stacks{}
+	if request.Existing != nil {
+		stacks = append(stacks, request.Existing.Stacks...)
 	}
-	if request.Existing != nil && request.Existing.Profile != "" {
-		if request.Existing.Profile != FallbackProfile {
-			delete(pending, PendingStack)
+	hasFlags := len(request.Answers.Stacks) > 0
+	if len(stacks) == 0 || hasFlags {
+		for _, detected := range DetectStacks(request.Project) {
+			if hasStackID(stacks, detected.Stack.ID) || hasStackPath(stacks, detected.Stack.PrimaryPath()) {
+				continue
+			}
+			stacks = append(stacks, detected.Stack)
 		}
-		return request.Existing.Profile
 	}
-	if id := detectProfile(request.Project); id != "" {
+	if hasFlags {
+		for _, answer := range request.Answers.Stacks {
+			id := strings.TrimSpace(answer.ID)
+			value := strings.TrimSpace(answer.Path)
+			if err := validateStackID(id); err != nil {
+				return err
+			}
+			if err := validateStackPath(value); err != nil {
+				return fmt.Errorf("setup: stack %q path: %w", id, err)
+			}
+			absolute := filepath.Join(request.Project, filepath.FromSlash(value))
+			info, err := os.Stat(absolute)
+			if err != nil || !info.IsDir() {
+				return fmt.Errorf("setup: stack %q path %q is not a directory", id, value)
+			}
+			profile := FallbackProfile
+			if proposal, ok := DetectProfile(absolute); ok {
+				profile = proposal.ID
+			}
+			stack := state.Stack{ID: id, Profile: profile, Paths: []string{value}}
+			replaced := false
+			for index := range stacks {
+				if stacks[index].ID == id || stacks[index].PrimaryPath() == value {
+					stacks[index] = stack
+					replaced = true
+					break
+				}
+			}
+			if !replaced {
+				stacks = append(stacks, stack)
+			}
+		}
+	}
+	if len(stacks) == 0 && request.Existing != nil {
+		if profileID := strings.TrimSpace(request.Existing.Profile); profileID != "" && profileID != FallbackProfile {
+			stacks = append(stacks, state.Stack{ID: ProjectStackID(request.Project), Profile: profileID, Paths: []string{"."}})
+		}
+	}
+	if explicit := strings.TrimSpace(request.Answers.Profile); explicit != "" {
+		if len(stacks) > 1 {
+			return fmt.Errorf("setup: --profile applies to a single stack; %d stacks are declared", len(stacks))
+		}
+		if len(stacks) == 0 {
+			stacks = append(stacks, state.Stack{ID: ProjectStackID(request.Project), Profile: explicit, Paths: []string{"."}})
+		} else {
+			stacks[0].Profile = explicit
+		}
+	}
+	normalized, err := normalizeStackSet(stacks)
+	if err != nil {
+		return err
+	}
+	if len(normalized) == 0 {
+		resolved.Stacks = nil
+		resolved.Profile = strings.TrimSpace(request.Answers.Profile)
+		if resolved.Profile == "" {
+			resolved.Profile = FallbackProfile
+			pending[PendingStack] = true
+		}
+		return nil
+	}
+	resolved.Stacks = normalized
+	resolved.Profile = normalized[0].Profile
+	unknown := false
+	for _, stack := range normalized {
+		if stack.Profile == "" || stack.Profile == FallbackProfile {
+			unknown = true
+			break
+		}
+	}
+	if unknown {
+		pending[PendingStack] = true
+	} else {
 		delete(pending, PendingStack)
-		return id
 	}
-	// No supported marker: start with a pending profile so the content can
-	// render TBD instead of failing on a stack marker.
-	pending[PendingStack] = true
-	return FallbackProfile
+	return nil
+}
+
+func normalizeStackSet(stacks state.Stacks) (state.Stacks, error) {
+	byID := map[string]state.Stack{}
+	for _, stack := range stacks {
+		stack.ID = strings.TrimSpace(stack.ID)
+		stack.Profile = strings.TrimSpace(stack.Profile)
+		if stack.ID == "" {
+			stack.ID = stack.Profile
+		}
+		if stack.Profile == "" {
+			stack.Profile = stack.ID
+		}
+		if err := validateStackID(stack.ID); err != nil {
+			return nil, err
+		}
+		if len(stack.Paths) == 0 {
+			stack.Paths = []string{"."}
+		}
+		for index, value := range stack.Paths {
+			value = strings.TrimSpace(value)
+			if value == "" {
+				value = "."
+			}
+			if err := validateStackPath(value); err != nil {
+				return nil, fmt.Errorf("setup: stack %q path %q: %w", stack.ID, value, err)
+			}
+			stack.Paths[index] = value
+		}
+		byID[stack.ID] = stack
+	}
+	normalized := make(state.Stacks, 0, len(byID))
+	for _, stack := range byID {
+		normalized = append(normalized, stack)
+	}
+	sort.Slice(normalized, func(i, j int) bool {
+		if normalized[i].PrimaryPath() != normalized[j].PrimaryPath() {
+			return normalized[i].PrimaryPath() < normalized[j].PrimaryPath()
+		}
+		return normalized[i].ID < normalized[j].ID
+	})
+	return normalized, nil
+}
+
+func validateStackPath(value string) error {
+	if value == "." {
+		return nil
+	}
+	return fsutil.ValidateRelative(value)
+}
+
+func hasStackID(stacks state.Stacks, id string) bool {
+	for _, stack := range stacks {
+		if stack.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func hasStackPath(stacks state.Stacks, value string) bool {
+	for _, stack := range stacks {
+		for _, path := range stack.Paths {
+			if path == value {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func validateStackID(id string) error {
+	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, "/\\") {
+		return fmt.Errorf("setup: invalid stack id %q", id)
+	}
+	return nil
 }
 
 func resolveSpecEngine(project string, existing *state.State) state.SpecEngine {

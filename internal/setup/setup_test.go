@@ -245,7 +245,7 @@ func TestResolveMergesExistingState(t *testing.T) {
 		Layout:        state.Layout{Docs: "documentation"},
 		Bundles:       []string{"dev"},
 		Profile:       "go",
-		Stacks:        []string{"go"},
+		Stacks:        state.Stacks{{ID: "go", Profile: "go", Paths: []string{"."}}},
 		SpecEngine:    state.SpecEngine{ID: "none"},
 		Setup:         state.Setup{Pending: []string{PendingBundles}},
 	}
@@ -304,8 +304,8 @@ func TestResolveDetectsProfile(t *testing.T) {
 	if contains(result.Pending, PendingStack) {
 		t.Errorf("pending = %v, want the detected stack resolved", result.Pending)
 	}
-	if len(result.State.Stacks) != 1 || result.State.Stacks[0] != "go" {
-		t.Errorf("stacks = %v, want go", result.State.Stacks)
+	if len(result.State.Stacks) != 1 || result.State.Stacks[0].ID != filepath.Base(project) || result.State.Stacks[0].Profile != "go" {
+		t.Errorf("stacks = %v, want the project id and the go profile", result.State.Stacks)
 	}
 }
 
@@ -346,4 +346,96 @@ func contains(values []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestResolveDetectsMultipleStacks(t *testing.T) {
+	project := t.TempDir()
+	makeDir(t, project, "backend")
+	makeDir(t, project, "web")
+	makeDir(t, project, "mobile")
+	writeSetupFile(t, project, "backend/go.mod", "module example\n")
+	writeSetupFile(t, project, "web/package.json", "{\"name\":\"web\"}\n")
+	writeSetupFile(t, project, "mobile/build.gradle.kts", "")
+
+	result, err := Resolve(Request{
+		Project:     project,
+		Answers:     Answers{Stacks: []StackAnswer{{ID: "mobile", Path: "mobile"}}},
+		Getenv:      emptyEnv,
+		CLILanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if len(result.State.Stacks) != 3 {
+		t.Fatalf("stacks = %v, want three", result.State.Stacks)
+	}
+	want := map[string]string{"backend": "go", "web": "node-scripts", "mobile": FallbackProfile}
+	for _, stack := range result.State.Stacks {
+		if want[stack.ID] != stack.Profile {
+			t.Errorf("stack %q profile = %q, want %q", stack.ID, stack.Profile, want[stack.ID])
+		}
+	}
+	if !contains(result.Pending, PendingStack) {
+		t.Errorf("pending = %v, want stack pending for the unknown mobile profile", result.Pending)
+	}
+}
+
+func TestResolveDetectsRootAndSubdirectoryStacks(t *testing.T) {
+	project := t.TempDir()
+	makeDir(t, project, "web")
+	writeSetupFile(t, project, "go.mod", "module example\n")
+	writeSetupFile(t, project, "web/package.json", "{\"name\":\"web\"}\n")
+
+	result, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if len(result.State.Stacks) != 2 {
+		t.Fatalf("stacks = %v, want two", result.State.Stacks)
+	}
+	if result.State.Stacks[0].ID != ProjectStackID(project) || result.State.Stacks[0].PrimaryPath() != "." || result.State.Stacks[0].Profile != "go" {
+		t.Errorf("root stack = %+v", result.State.Stacks[0])
+	}
+	if result.State.Stacks[1].ID != "web" || result.State.Stacks[1].PrimaryPath() != "web" || result.State.Stacks[1].Profile != "node-scripts" {
+		t.Errorf("web stack = %+v", result.State.Stacks[1])
+	}
+}
+
+func TestResolveSharedProfileKeepsTwoStacks(t *testing.T) {
+	project := t.TempDir()
+	makeDir(t, project, "web1")
+	makeDir(t, project, "web2")
+	writeSetupFile(t, project, "web1/package.json", "{\"name\":\"w1\"}\n")
+	writeSetupFile(t, project, "web2/package.json", "{\"name\":\"w2\"}\n")
+
+	result, err := Resolve(Request{Project: project, Getenv: emptyEnv, CLILanguage: "en"})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if len(result.State.Stacks) != 2 {
+		t.Fatalf("stacks = %v, want two", result.State.Stacks)
+	}
+	for _, stack := range result.State.Stacks {
+		if stack.Profile != "node-scripts" {
+			t.Errorf("stack %q profile = %q, want node-scripts", stack.ID, stack.Profile)
+		}
+	}
+}
+
+func TestResolveProfileFlagRejectsMultipleStacks(t *testing.T) {
+	project := t.TempDir()
+	makeDir(t, project, "a")
+	makeDir(t, project, "b")
+	writeSetupFile(t, project, "a/go.mod", "module a\n")
+	writeSetupFile(t, project, "b/go.mod", "module b\n")
+
+	_, err := Resolve(Request{
+		Project:     project,
+		Answers:     Answers{Profile: "go"},
+		Getenv:      emptyEnv,
+		CLILanguage: "en",
+	})
+	if err == nil || !strings.Contains(err.Error(), "single stack") {
+		t.Fatalf("Resolve() error = %v, want the single-stack profile error", err)
+	}
 }

@@ -103,6 +103,12 @@ func runDoctor(options options, env Env, catalog i18n.Catalog) int {
 			"pending": joinedOrNone(catalog, report.Setup.Pending),
 		}))
 	}
+	if len(report.Stacks) > 0 {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorStacks, nil))
+		for _, stack := range report.Stacks {
+			fmt.Fprintln(env.Stdout, stackLine(catalog, stack))
+		}
+	}
 	if report.Profile == "" {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgDoctorProfileNone, nil))
 	} else {

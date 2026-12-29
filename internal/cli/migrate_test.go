@@ -145,6 +145,7 @@ func cliV1Project(t *testing.T) string {
 		"AGENTS.md": {Origin: "core", SHA256: content.Checksum([]byte("base\n")), Ownership: "owned"},
 	})
 	writeCLIFile(t, project, "AGENTS.md", "base\n")
+	writeCLIFile(t, project, ".atlas/profiles/node-scripts.yaml", "name: node-scripts\nstack:\n  language: \"TypeScript\"\n")
 	return project
 }
 
@@ -262,6 +263,7 @@ func TestMigrateReportsScriptsAndNewFilesViaCLI(t *testing.T) {
 	if entry := manifest.Files[".atlas/scripts/tool.mjs"]; entry.Layer != state.LayerOwned {
 		t.Errorf("script layer = %q, want owned", entry.Layer)
 	}
+	writeCLIFile(t, project, ".atlas/profiles/node-scripts.yaml", "name: node-scripts\nstack:\n  language: \"TypeScript\"\n")
 	if _, _, code := runProject(t, project, "check"); code != ExitOK {
 		t.Errorf("check exit code = %d, want a green check", code)
 	}

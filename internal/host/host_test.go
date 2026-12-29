@@ -330,3 +330,36 @@ func TestRenderAgentsFiltersOptionalRoles(t *testing.T) {
 		t.Error("the core role analyst disappeared")
 	}
 }
+
+func TestRenderAgentsCreatesPerStackEngineers(t *testing.T) {
+	snapshot := fixtureSnapshot(t)
+	artifacts, err := (opencode{}).Artifacts(Input{
+		Snapshot: snapshot,
+		Bundles:  []string{"dev"},
+		Stacks: []Stack{
+			{ID: "backend", Profile: "go", Paths: []string{"backend"}, Commands: map[string]string{"test": "go test ./..."}},
+			{ID: "web", Profile: "node-scripts", Paths: []string{"web"}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Artifacts() error = %v", err)
+	}
+	paths := artifactsByPath(t, artifacts)
+	if _, ok := paths[".opencode/agents/engineer.md"]; ok {
+		t.Error("generic engineer was rendered alongside the per-stack adapters")
+	}
+	backend, ok := paths[".opencode/agents/engineer-backend.md"]
+	if !ok {
+		t.Fatal("engineer-backend was not rendered")
+	}
+	if !strings.Contains(string(backend.Data), "## Stack `backend`") || !strings.Contains(string(backend.Data), "go test ./...") {
+		t.Errorf("engineer-backend = %q, want its stack block", backend.Data)
+	}
+	web, ok := paths[".opencode/agents/engineer-web.md"]
+	if !ok {
+		t.Fatal("engineer-web was not rendered")
+	}
+	if !strings.Contains(string(web.Data), "web") || !strings.Contains(string(web.Data), "TBD") {
+		t.Errorf("engineer-web = %q, want its stack block", web.Data)
+	}
+}

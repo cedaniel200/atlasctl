@@ -67,7 +67,15 @@ func runSetup(options options, env Env, catalog i18n.Catalog) int {
 	case "preserved":
 		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProjectContextPreserved, map[string]string{"path": "docs/project-context.md"}))
 	}
-	if result.SeededProfile != "" {
+	for _, seed := range result.ProfileSeeds {
+		switch seed.Status {
+		case "created":
+			fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProfileCreated, map[string]string{"path": seed.Path}))
+		case "preserved":
+			fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProfilePreserved, map[string]string{"path": seed.Path}))
+		}
+	}
+	if len(result.ProfileSeeds) == 0 && result.SeededProfile != "" {
 		if path, err := commands.ProfilePath(result.State.Profile); err == nil {
 			switch result.SeededProfile {
 			case "created":
@@ -170,6 +178,17 @@ func parseSetupArgs(args []string) (setup.Answers, string, *usageError) {
 				return answers, snapshot, err
 			}
 			answers.Profile, index = value, next
+		case matchesFlag(arg, "--stack"):
+			value, next, err := flagValue(args, index, "--stack")
+			if err != nil {
+				return answers, snapshot, err
+			}
+			id, path, ok := strings.Cut(value, "=")
+			if !ok || strings.TrimSpace(id) == "" || strings.TrimSpace(path) == "" {
+				return answers, snapshot, &usageError{id: MsgInvalidStackFlag, args: map[string]string{"value": value}}
+			}
+			answers.Stacks = append(answers.Stacks, setup.StackAnswer{ID: strings.TrimSpace(id), Path: strings.TrimSpace(path)})
+			index = next
 		case matchesFlag(arg, "--snapshot"):
 			value, next, err := flagValue(args, index, "--snapshot")
 			if err != nil {

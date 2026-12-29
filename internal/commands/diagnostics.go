@@ -33,6 +33,14 @@ type SetupStatus struct {
 	Pending bool
 }
 
+// StackStatus is one declared stack and whether its profile file exists.
+type StackStatus struct {
+	ID           string
+	Profile      string
+	Paths        []string
+	ProfileFound bool
+}
+
 // FileStatus is a file that needs attention: a base or generated file that is
 // absent or changed on disk.
 type FileStatus struct {
@@ -59,6 +67,7 @@ type CheckReport struct {
 	State            *state.State
 	Manifest         *state.Manifest
 	Setup            []SetupStatus
+	Stacks           []StackStatus
 	Files            []FileStatus
 	Dispatcher       *FileStatus
 	Hooks            hooks.Report
@@ -85,8 +94,14 @@ func Check(request CheckRequest) (CheckReport, error) {
 
 	report := CheckReport{State: existing, Manifest: manifest}
 	report.Setup = setupStatuses(request.Project, existing)
+	report.Stacks = stackStatuses(request.Project, existing)
 	for _, item := range report.Setup {
 		if item.Pending {
+			report.Recommendations++
+		}
+	}
+	for _, stack := range report.Stacks {
+		if !stack.ProfileFound {
 			report.Recommendations++
 		}
 	}
@@ -146,6 +161,18 @@ func Check(request CheckRequest) (CheckReport, error) {
 	}
 	report.Layout = layout
 	return report, nil
+}
+
+func stackStatuses(project string, existing *state.State) []StackStatus {
+	statuses := make([]StackStatus, 0, len(existing.Stacks))
+	for _, stack := range existing.Stacks {
+		statuses = append(statuses, StackStatus{
+			ID: stack.ID, Profile: stack.Profile,
+			Paths:        append([]string(nil), stack.Paths...),
+			ProfileFound: ProfileExists(project, stack.Profile),
+		})
+	}
+	return statuses
 }
 
 func setupStatuses(project string, existing *state.State) []SetupStatus {
@@ -232,6 +259,7 @@ type DoctorReport struct {
 	LayoutError            string
 	Setup                  state.Setup
 	Profile                string
+	Stacks                 []StackStatus
 	NextAction             string
 }
 
@@ -256,6 +284,7 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 		Host:     existing.Host,
 		Setup:    existing.Setup,
 		Profile:  existing.Profile,
+		Stacks:   stackStatuses(request.Project, existing),
 	}
 
 	resolution, err := host.Resolve(request.Project, "", request.Getenv)
@@ -309,6 +338,15 @@ func Doctor(request DoctorRequest) (DoctorReport, error) {
 	return report, nil
 }
 
+func missingStackProfile(stacks []StackStatus) bool {
+	for _, stack := range stacks {
+		if !stack.ProfileFound {
+			return true
+		}
+	}
+	return false
+}
+
 // nextAction recommends the next command without changing anything. A foreign
 // hooks path needs a human decision, not an automatic application.
 func nextAction(report DoctorReport) string {
@@ -318,6 +356,8 @@ func nextAction(report DoctorReport) string {
 	case report.Hooks.Repository && report.Hooks.PathState == hooks.PathForeign:
 		return "review"
 	case !report.Setup.Complete:
+		return "configure"
+	case missingStackProfile(report.Stacks):
 		return "configure"
 	case report.Manifest == nil:
 		return "apply"

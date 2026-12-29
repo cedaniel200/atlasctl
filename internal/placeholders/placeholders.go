@@ -11,6 +11,15 @@ import (
 	"github.com/cedaniel200/atlasctl/internal/profile"
 )
 
+// Stack carries one declared stack and its profile data.
+type Stack struct {
+	ID        string
+	ProfileID string
+	Paths     []string
+	Profile   profile.Data
+	Loaded    bool
+}
+
 // Context carries the project answers and profile data that feed the
 // placeholders.
 type Context struct {
@@ -23,7 +32,7 @@ type Context struct {
 	ArchitectureSummary string
 	ArchitectureNotes   string
 	Preferences         map[string]string
-	Stacks              []string
+	Stacks              []Stack
 	ProfileID           string
 	Profile             profile.Data
 	ProfileLoaded       bool
@@ -184,18 +193,43 @@ func (c Context) qa(name string) string {
 }
 
 func (c Context) stackSummary() (string, error) {
+	if len(c.Stacks) > 0 {
+		if len(c.Stacks) == 1 {
+			return stackText(c.Stacks[0]), nil
+		}
+		parts := make([]string, 0, len(c.Stacks))
+		for _, stack := range c.Stacks {
+			parts = append(parts, stack.ID+": "+stackText(stack))
+		}
+		return strings.Join(parts, " · "), nil
+	}
 	if !c.ProfileLoaded {
 		return "", fmt.Errorf("profile data is missing")
 	}
-	language, err := required(c.Profile.Stack["language"])
+	return profileSummary(c.Profile)
+}
+
+func profileSummary(profile profile.Data) (string, error) {
+	language, err := required(profile.Stack["language"])
 	if err != nil {
 		return "", fmt.Errorf("profile stack.language has no value")
 	}
-	runtime := strings.TrimSpace(c.Profile.Stack["runtime"])
+	runtime := strings.TrimSpace(profile.Stack["runtime"])
 	if runtime == "" || runtime == "TBD" || runtime == "N/A" {
 		return language, nil
 	}
 	return language + " · " + runtime, nil
+}
+
+func stackText(stack Stack) string {
+	if !stack.Loaded {
+		return "TBD"
+	}
+	summary, err := profileSummary(stack.Profile)
+	if err != nil {
+		return "TBD"
+	}
+	return summary
 }
 
 func (c Context) projectStructure() (string, error) {
@@ -268,17 +302,18 @@ func (c Context) stacksTable() string {
 	out.WriteString("| Stack | Profile | Paths | Install | Build | Run | Test | Lint | Quality | Packs |\n")
 	out.WriteString("|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, stack := range c.Stacks {
+		commands := stack.Profile.Commands
 		install, build, run, test, lint, quality := "TBD", "TBD", "TBD", "TBD", "TBD", "TBD"
-		if len(c.Stacks) == 1 && c.ProfileLoaded {
-			install = optional(c.command("install"))
-			build = optional(c.command("build"))
-			run = optional(c.command("run"))
-			test = optional(c.command("test"))
-			lint = optional(c.command("lint"))
-			quality = optional(c.command("quality"))
+		if stack.Loaded {
+			install = optional(commands["install"])
+			build = optional(commands["build"])
+			run = optional(commands["run"])
+			test = optional(commands["test"])
+			lint = optional(commands["lint"])
+			quality = optional(commands["quality"])
 		}
 		cells := []string{
-			"`" + stack + "`", "`" + textOrTBD(c.ProfileID) + "`", "TBD",
+			"`" + stack.ID + "`", "`" + textOrTBD(stack.ProfileID) + "`", stackPaths(stack.Paths),
 			"`" + install + "`", "`" + build + "`", "`" + run + "`", "`" + test + "`",
 			"`" + lint + "`", "`" + quality + "`", "TBD",
 		}
@@ -293,11 +328,33 @@ func (c Context) stackContext() string {
 	}
 	var out strings.Builder
 	for _, stack := range c.Stacks {
-		out.WriteString("### Stack `" + stack + "`\n")
-		out.WriteString("Profile: `" + textOrTBD(c.ProfileID) + "`\n")
-		out.WriteString("Paths: TBD\n\n")
+		out.WriteString("### Stack `" + stack.ID + "`\n")
+		out.WriteString("Profile: `" + textOrTBD(stack.ProfileID) + "`\n")
+		out.WriteString("Paths: " + stackPaths(stack.Paths) + "\n")
+		if stack.Loaded {
+			out.WriteString("Commands: install `" + optional(stack.Profile.Commands["install"]) +
+				"` · build `" + optional(stack.Profile.Commands["build"]) +
+				"` · run `" + optional(stack.Profile.Commands["run"]) +
+				"` · test `" + optional(stack.Profile.Commands["test"]) +
+				"` · lint `" + optional(stack.Profile.Commands["lint"]) +
+				"` · quality `" + optional(stack.Profile.Commands["quality"]) + "`\n")
+		} else {
+			out.WriteString("Commands: TBD\n")
+		}
+		out.WriteString("\n")
 	}
 	return strings.TrimSpace(out.String())
+}
+
+func stackPaths(paths []string) string {
+	if len(paths) == 0 {
+		return "` . `"
+	}
+	parts := make([]string, 0, len(paths))
+	for _, path := range paths {
+		parts = append(parts, "`"+path+"`")
+	}
+	return strings.Join(parts, ", ")
 }
 
 func textOrTBD(value string) string {

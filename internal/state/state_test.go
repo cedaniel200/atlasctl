@@ -32,7 +32,7 @@ func sampleState(t *testing.T) *State {
 		MaxParallel:    MaxParallelAuto,
 		Content:        Content{BundleVersion: "0.6.0"},
 		Profile:        "node-scripts",
-		Stacks:         []string{"node-scripts"},
+		Stacks:         Stacks{{ID: "node-scripts", Profile: "node-scripts", Paths: []string{"."}}},
 		Packs:          []string{},
 		OptionalAgents: []string{},
 		Architecture:   Architecture{Stance: "custom", Notes: "meta-workspace"},
@@ -132,5 +132,25 @@ func TestSaveWritesSchemaV2WithCanonicalEmptyCollections(t *testing.T) {
 	}
 	if strings.Contains(string(raw), `"bundles": null`) {
 		t.Error("state contains a null collection")
+	}
+}
+
+func TestLoadV2AcceptsLegacyStackStrings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	data := `{"schema_version":2,"engine_version":"0.6.0","stacks":["go","web"]}`
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if len(loaded.Stacks) != 2 {
+		t.Fatalf("stacks = %v, want two objects", loaded.Stacks)
+	}
+	for index, want := range []string{"go", "web"} {
+		if loaded.Stacks[index].ID != want || loaded.Stacks[index].Profile != want || loaded.Stacks[index].PrimaryPath() != "." {
+			t.Errorf("stack[%d] = %+v, want id/profile %q at root", index, loaded.Stacks[index], want)
+		}
 	}
 }
