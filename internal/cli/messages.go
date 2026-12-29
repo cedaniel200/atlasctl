@@ -166,4 +166,11 @@ const (
 	MsgOverrideDone                 = "override.done"
 	MsgOverrideFailed               = "override.failed"
 	MsgOverrideNotConfigured        = "override.not_configured"
+	MsgSpecUsage                    = "spec.usage"
+	MsgSpecNotConfigured            = "spec.not_configured"
+	MsgSpecNotApplicable            = "spec.not_applicable"
+	MsgSpecFailed                   = "spec.failed"
+	MsgValidateDone                 = "validate.done"
+	MsgArchiveDone                  = "archive.done"
+	MsgSyncDone                     = "sync.done"
 )

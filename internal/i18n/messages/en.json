@@ -182,5 +182,12 @@
   "doctor.context_missing": "Project context referenced by AGENTS.md is missing: {path}.",
   "check.version_error": "Version check: {error}",
   "setup.context_stranded": "Project context is outside the declared docs layout: {path}.",
-  "check.context_stranded": "Project context outside the docs layout: {path}."
+  "check.context_stranded": "Project context outside the docs layout: {path}.",
+  "spec.usage": "usage: atlasctl {command} <change>",
+  "spec.not_configured": "The project is not configured; run create or adopt first.",
+  "spec.not_applicable": "Not applicable: the project has no specification engine ({command}).",
+  "spec.failed": "Could not run {command}: {error}",
+  "validate.done": "Change validated: {change}.",
+  "archive.done": "Change archived: {change}.",
+  "sync.done": "Change synced: {change}."
 }
