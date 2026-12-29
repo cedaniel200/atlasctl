@@ -35,6 +35,7 @@ var facadeCommands = []string{
 	"migrate",
 	"configure",
 	"profile",
+	"override",
 }
 
 // Facade returns the command inventory.
@@ -92,6 +93,8 @@ func Run(args []string, env Env) int {
 		return runMigrate(options, env, catalog)
 	case "profile":
 		return runProfile(options, env, catalog)
+	case "override":
+		return runOverride(options, env, catalog)
 	}
 
 	// Each command arrives in its own change; until then the facade names it

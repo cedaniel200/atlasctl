@@ -32,8 +32,8 @@ func TestExitCodesAreStable(t *testing.T) {
 	}
 }
 
-func TestFacadeListsTheEightDesignCommands(t *testing.T) {
-	want := []string{"create", "adopt", "apply", "check", "doctor", "migrate", "configure", "profile"}
+func TestFacadeListsTheNineDesignCommands(t *testing.T) {
+	want := []string{"create", "adopt", "apply", "check", "doctor", "migrate", "configure", "profile", "override"}
 	got := Facade()
 	if len(got) != len(want) {
 		t.Fatalf("Facade() = %v, want %v", got, want)

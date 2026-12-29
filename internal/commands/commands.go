@@ -87,6 +87,7 @@ type Result struct {
 	ProjectContext string
 	SeededProfile  string
 	ProfileSeeds   []ProfileSeed
+	ConfigNotes    []ConfigNote
 }
 
 // Create resolves the initial configuration and materializes the minimum.
@@ -254,6 +255,10 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	settleStackPending(project, &st)
 	owned, projectContext := ownedContent(project, selection.Snapshot, st.Layout.Docs, seed.ProjectContext)
 	owned = append(owned, seededProfiles...)
+	configNotes, err := integrateHostConfig(project, selection.Snapshot, strategy, selection.IDs, &owned)
+	if err != nil {
+		return Result{}, err
+	}
 
 	var artifacts []plan.Generated
 	if strategy != nil {
@@ -327,6 +332,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 			ProjectContext: projectContext,
 			SeededProfile:  profileStatus,
 			ProfileSeeds:   profileSeeds,
+			ConfigNotes:    configNotes,
 		}, nil
 	}
 
@@ -374,6 +380,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		ProjectContext: projectContext,
 		SeededProfile:  profileStatus,
 		ProfileSeeds:   profileSeeds,
+		ConfigNotes:    configNotes,
 	}, nil
 }
 
