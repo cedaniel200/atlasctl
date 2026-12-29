@@ -87,6 +87,7 @@ type CheckReport struct {
 	OverrideError     string
 	VersionError      string
 	ContextMissing    string
+	StrandedContext   string
 	Files             []FileStatus
 	Lock              projectlock.Status
 	NotConfigured     bool
@@ -210,6 +211,10 @@ func Check(request CheckRequest) (CheckReport, error) {
 	report.Layout = layout
 	report.ContextMissing = missingProjectContext(request.Project, layout.Docs)
 	if report.ContextMissing != "" {
+		report.Recommendations++
+	}
+	report.StrandedContext = strandedProjectContext(manifest, layout.Docs)
+	if report.StrandedContext != "" {
 		report.Recommendations++
 	}
 	return report, nil

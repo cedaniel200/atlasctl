@@ -70,6 +70,9 @@ func runSetup(options options, env Env, catalog i18n.Catalog) int {
 			fmt.Fprintln(env.Stdout, catalog.T(MsgSetupProjectContextPreserved, map[string]string{"path": path}))
 		}
 	}
+	if result.StrandedContext != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupContextStranded, map[string]string{"path": result.StrandedContext}))
+	}
 	for _, seed := range result.ProfileSeeds {
 		switch seed.Status {
 		case "created":

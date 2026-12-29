@@ -144,6 +144,130 @@ func TestConfigureSeedsProjectContextWhenDocsAreEnabled(t *testing.T) {
 	}
 }
 
+func TestConfigureValidatesBeforeMovingContext(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	snapshot := docsSnapshot(t)
+	createRequest := request(t, project, setup.Answers{
+		Host: "opencode", Name: "doc-app", Description: "Doc app", Domain: "Testing",
+		BasePackage: "N/A", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+	})
+	createRequest.Snapshot = snapshot
+	if _, err := Create(createRequest); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	const adopted = "# Context\n\nAdopter content.\n"
+	writeProjectFile(t, project, "docs/project-context.md", adopted)
+
+	configureRequest := request(t, project, setup.Answers{
+		Docs: "documentation", Profile: "missing-profile",
+	})
+	configureRequest.Snapshot = snapshot
+	configureRequest.Answers.Stacks = []setup.StackAnswer{{ID: "go", Path: "."}}
+	if _, err := Configure(configureRequest); err == nil {
+		t.Fatal("Configure() error = nil, want the missing profile")
+	}
+	if got := readProjectFile(t, project, "docs/project-context.md"); got != adopted {
+		t.Errorf("old context = %q, want it untouched", got)
+	}
+	if _, err := os.Stat(filepath.Join(project, "documentation", "project-context.md")); !os.IsNotExist(err) {
+		t.Errorf("context moved despite the validation error: %v", err)
+	}
+	written := readState(t, project)
+	if written.Layout.Docs != "docs" {
+		t.Errorf("docs = %q, want the original route", written.Layout.Docs)
+	}
+	report, err := Check(CheckRequest{Project: project, Snapshot: snapshot})
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if report.ContextMissing != "" {
+		t.Errorf("context missing = %q, want none", report.ContextMissing)
+	}
+}
+
+func TestConfigureRestoresContextWhenLaterStepFails(t *testing.T) {
+	project := t.TempDir()
+	snapshot := docsSnapshot(t)
+	createRequest := request(t, project, setup.Answers{
+		Host: "opencode", Name: "doc-app", Description: "Doc app", Domain: "Testing",
+		BasePackage: "N/A", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+	})
+	createRequest.Snapshot = snapshot
+	if _, err := Create(createRequest); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	const adopted = "# Context\n\nAdopter content.\n"
+	writeProjectFile(t, project, "docs/project-context.md", adopted)
+	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{NOPE}}\n")
+
+	configureRequest := request(t, project, setup.Answers{Docs: "documentation"})
+	configureRequest.Snapshot = snapshot
+	if _, err := Configure(configureRequest); err == nil {
+		t.Fatal("Configure() error = nil, want the unknown placeholder")
+	}
+	if got := readProjectFile(t, project, "docs/project-context.md"); got != adopted {
+		t.Errorf("old context = %q, want it restored", got)
+	}
+	if _, err := os.Stat(filepath.Join(project, "documentation", "project-context.md")); !os.IsNotExist(err) {
+		t.Errorf("moved context survived the failed configure: %v", err)
+	}
+	if written := readState(t, project); written.Layout.Docs != "docs" {
+		t.Errorf("docs = %q, want the original route", written.Layout.Docs)
+	}
+}
+
+func TestDryRunDoesNotMoveProjectContext(t *testing.T) {
+	project := t.TempDir()
+	writeResolvedState(t, project, state.State{})
+	writeProjectFile(t, project, "docs/project-context.md", "# Context\n\nAdopter content.\n")
+	existing := readState(t, project)
+	st := *existing
+	st.Layout.Docs = "documentation"
+
+	if _, err := deploy(project, ownedSnapshot(t), existing, nil, st, nil, []string{"dev"}, "", false, true, seedOptions{ProjectContext: true}, false); err != nil {
+		t.Fatalf("deploy() dry-run error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, "docs", "project-context.md")); err != nil {
+		t.Errorf("dry-run moved the old context: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, "documentation", "project-context.md")); !os.IsNotExist(err) {
+		t.Errorf("dry-run wrote the new context: %v", err)
+	}
+}
+
+func TestConfigureNoDocsReportsStrandedContext(t *testing.T) {
+	project := t.TempDir()
+	snapshot := docsSnapshot(t)
+	createRequest := request(t, project, setup.Answers{
+		Host: "opencode", Name: "doc-app", Description: "Doc app", Domain: "Testing",
+		BasePackage: "N/A", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+	})
+	createRequest.Snapshot = snapshot
+	if _, err := Create(createRequest); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	configureRequest := request(t, project, setup.Answers{NoDocs: true})
+	configureRequest.Snapshot = snapshot
+	result, err := Configure(configureRequest)
+	if err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+	if result.StrandedContext != "docs/project-context.md" {
+		t.Errorf("stranded = %q, want the old project context", result.StrandedContext)
+	}
+	if _, err := os.Stat(filepath.Join(project, "docs", "project-context.md")); err != nil {
+		t.Errorf("project context was removed: %v", err)
+	}
+	report, err := Check(CheckRequest{Project: project, Snapshot: snapshot})
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if report.StrandedContext != "docs/project-context.md" || report.Recommendations == 0 {
+		t.Errorf("check = %+v, want the stranded context finding", report)
+	}
+}
+
 func TestCheckAndDoctorReportMissingProjectContext(t *testing.T) {
 	project := t.TempDir()
 	snapshot := docsSnapshot(t)

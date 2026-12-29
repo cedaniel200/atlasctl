@@ -91,6 +91,9 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 	if report.ContextMissing != "" {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckContextMissing, map[string]string{"path": report.ContextMissing}))
 	}
+	if report.StrandedContext != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckContextStranded, map[string]string{"path": report.StrandedContext}))
+	}
 
 	if report.Recommendations == 0 {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckSummaryOK, nil))

@@ -26,12 +26,13 @@ func resolveProjectData(request Request, resolved *state.State, pending map[stri
 }
 
 func resolveName(request Request, resolved *state.State, pending map[string]bool, directory string) error {
+	name := strings.TrimSpace(request.Answers.Name)
 	switch {
-	case request.Answers.Name != "":
-		resolved.Name = request.Answers.Name
+	case name != "":
+		resolved.Name = name
 		delete(pending, PendingName)
-	case request.Existing != nil && request.Existing.Name != "" && !pending[PendingName]:
-		resolved.Name = request.Existing.Name
+	case request.Existing != nil && strings.TrimSpace(request.Existing.Name) != "" && !pending[PendingName]:
+		resolved.Name = strings.TrimSpace(request.Existing.Name)
 	case request.Interactive && request.Prompter != nil:
 		answer, err := ask(request, "setup.prompt.name", map[string]string{"default": directory}, directory)
 		if err != nil {
@@ -51,12 +52,13 @@ func resolveName(request Request, resolved *state.State, pending map[string]bool
 }
 
 func resolveRequiredText(request Request, resolved *state.State, pending map[string]bool, target *string, flag, id, prompt, defaultAnswer string) error {
+	flag = strings.TrimSpace(flag)
 	switch {
 	case flag != "":
 		*target = flag
 		delete(pending, id)
-	case request.Existing != nil && *target != "" && !pending[id]:
-		// Keep the stored answer.
+	case request.Existing != nil && strings.TrimSpace(*target) != "" && !pending[id]:
+		*target = strings.TrimSpace(*target)
 	case request.Interactive && request.Prompter != nil:
 		answer, err := ask(request, prompt, map[string]string{"default": defaultAnswer}, defaultAnswer)
 		if err != nil {
@@ -78,12 +80,13 @@ func resolveRequiredText(request Request, resolved *state.State, pending map[str
 }
 
 func resolvePackage(request Request, resolved *state.State, pending map[string]bool) error {
+	basePackage := strings.TrimSpace(request.Answers.BasePackage)
 	switch {
-	case request.Answers.BasePackage != "":
-		resolved.BasePackage = request.Answers.BasePackage
+	case basePackage != "":
+		resolved.BasePackage = basePackage
 		delete(pending, PendingPackage)
-	case request.Existing != nil && request.Existing.BasePackage != "" && !pending[PendingPackage]:
-		resolved.BasePackage = request.Existing.BasePackage
+	case request.Existing != nil && strings.TrimSpace(request.Existing.BasePackage) != "" && !pending[PendingPackage]:
+		resolved.BasePackage = strings.TrimSpace(request.Existing.BasePackage)
 	case request.Interactive && request.Prompter != nil:
 		answer, err := ask(request, "setup.prompt.package", map[string]string{"default": "N/A"}, "N/A")
 		if err != nil {

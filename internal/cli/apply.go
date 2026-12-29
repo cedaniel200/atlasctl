@@ -36,6 +36,9 @@ func runApply(options options, env Env, catalog i18n.Catalog) int {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgApplyDone, nil))
 	}
 	printConfigNotes(catalog, env, result.ConfigNotes)
+	if result.StrandedContext != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgSetupContextStranded, map[string]string{"path": result.StrandedContext}))
+	}
 	if result.Report != nil {
 		report := result.Report
 		fmt.Fprintln(env.Stdout, catalog.T(MsgApplyUpdated, map[string]string{"count": strconv.Itoa(len(report.Updated))}))

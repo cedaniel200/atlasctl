@@ -27,3 +27,17 @@ func TestIsTerminalRejectsPipe(t *testing.T) {
 		t.Error("isTerminal(pipe) = true, want false")
 	}
 }
+
+// TestIsTerminalAcceptsControllingTTY covers the /dev/tty branch when the test
+// runner has a controlling terminal. In CI (and here) it skips: the branch
+// remains covered only in an interactive environment.
+func TestIsTerminalAcceptsControllingTTY(t *testing.T) {
+	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	if err != nil {
+		t.Skip("no controlling tty: real-terminal coverage needs an interactive runner")
+	}
+	defer tty.Close()
+	if !isTerminal(tty) {
+		t.Error("isTerminal(controlling tty) = false, want true")
+	}
+}

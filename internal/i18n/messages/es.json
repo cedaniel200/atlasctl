@@ -174,5 +174,7 @@
   "apply.dropped": "Entradas de manifiesto descartadas: {paths}.",
   "check.context_missing": "El contexto del proyecto está referenciado pero falta: {path}. Ejecuta apply para restaurarlo.",
   "doctor.context_missing": "Falta el contexto del proyecto referenciado por AGENTS.md: {path}.",
-  "check.version_error": "Comprobación de versión: {error}"
+  "check.version_error": "Comprobación de versión: {error}",
+  "setup.context_stranded": "El contexto del proyecto está fuera del layout de docs declarado: {path}.",
+  "check.context_stranded": "Contexto del proyecto fuera del layout de docs: {path}."
 }

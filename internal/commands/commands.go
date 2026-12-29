@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"time"
 
@@ -47,10 +48,11 @@ var contentRoutes = []string{
 	"docs/project-context.md",
 }
 
-// seedOptions declares which adopter-owned files the command may seed: the
-// project context and the detected stack profile. Apply and configure never
-// seed; create and adopt may. ProfileRequired makes an explicit --profile fail
-// clearly when neither the project nor the snapshot provides the file.
+// seedOptions declares which adopter-owned files the command may seed. All
+// commands seed the project context when the layout declares docs and the file
+// is absent. Only create and adopt seed the detected stack profile;
+// ProfileRequired makes an explicit --profile fail clearly when neither the
+// project nor the snapshot provides the file.
 type seedOptions struct {
 	ProjectContext  bool
 	Profile         bool
@@ -83,17 +85,18 @@ type ApplyRequest struct {
 
 // Result is the outcome of the command.
 type Result struct {
-	State          state.State
-	Pending        []string
-	Complete       bool
-	AlreadyAdopted bool
-	DryRun         bool
-	Report         *apply.Report
-	Hooks          hooks.Report
-	ProjectContext string
-	SeededProfile  string
-	ProfileSeeds   []ProfileSeed
-	ConfigNotes    []ConfigNote
+	State           state.State
+	Pending         []string
+	Complete        bool
+	AlreadyAdopted  bool
+	DryRun          bool
+	Report          *apply.Report
+	Hooks           hooks.Report
+	ProjectContext  string
+	StrandedContext string
+	SeededProfile   string
+	ProfileSeeds    []ProfileSeed
+	ConfigNotes     []ConfigNote
 }
 
 // Create resolves the initial configuration and materializes the minimum.
@@ -278,13 +281,6 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		}
 		defer func() { _ = lock.Release() }()
 	}
-	movedContext := false
-	if existing != nil {
-		movedContext, err = moveOwnedContext(project, existing.Layout.Docs, st.Layout.Docs)
-		if err != nil {
-			return Result{}, err
-		}
-	}
 	stacksForSeed := st.Stacks
 	if len(stacksForSeed) == 0 && st.Profile != "" {
 		stacksForSeed = state.Stacks{{ID: st.Profile, Profile: st.Profile, Paths: []string{"."}}}
@@ -296,6 +292,23 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if seed.ProfileRequired {
 		if err := requireStackProfiles(project, selection.Snapshot, stacksForSeed); err != nil {
 			return Result{}, err
+		}
+	}
+	movedContext := projectContextMove{}
+	if !dryRun && existing != nil {
+		movedContext, err = moveOwnedContext(project, existing.Layout.Docs, st.Layout.Docs)
+		if err != nil {
+			return Result{}, err
+		}
+		if movedContext.moved {
+			defer func() {
+				if err == nil {
+					return
+				}
+				if rollbackErr := rollbackContextMove(project, movedContext); rollbackErr != nil {
+					err = fmt.Errorf("%w; restoring the project context also failed: %v", err, rollbackErr)
+				}
+			}()
 		}
 	}
 	if len(seededProfiles) > 0 {
@@ -317,7 +330,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		return Result{}, err
 	}
 	settleStackPending(project, &st)
-	owned, projectContext := ownedContent(project, selection.Snapshot, st.Layout.Docs, seed.ProjectContext || movedContext)
+	owned, projectContext := ownedContent(project, selection.Snapshot, st.Layout.Docs, seed.ProjectContext || movedContext.moved)
 	owned = append(owned, seededProfiles...)
 	configNotes, err := integrateHostConfig(project, selection.Snapshot, strategy, selection.IDs, &owned)
 	if err != nil {
@@ -381,6 +394,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	if err != nil {
 		return Result{}, err
 	}
+	strandedContext := strandedProjectContext(planned.Manifest, st.Layout.Docs)
 	skipManifestWrite := existingManifest != nil && manifestsMatch(existingManifest, planned.Manifest, EngineVersion)
 	if dryRun {
 		if err := apply.Validate(apply.Request{
@@ -392,15 +406,16 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 			return Result{}, err
 		}
 		return Result{
-			State:          st,
-			Pending:        st.Setup.Pending,
-			Complete:       st.Setup.Complete,
-			DryRun:         true,
-			Report:         preview(planned),
-			ProjectContext: projectContext,
-			SeededProfile:  profileStatus,
-			ProfileSeeds:   profileSeeds,
-			ConfigNotes:    configNotes,
+			State:           st,
+			Pending:         st.Setup.Pending,
+			Complete:        st.Setup.Complete,
+			DryRun:          true,
+			Report:          preview(planned),
+			ProjectContext:  projectContext,
+			StrandedContext: strandedContext,
+			SeededProfile:   profileStatus,
+			ProfileSeeds:    profileSeeds,
+			ConfigNotes:     configNotes,
 		}, nil
 	}
 
@@ -453,15 +468,16 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	}
 
 	return Result{
-		State:          st,
-		Pending:        st.Setup.Pending,
-		Complete:       st.Setup.Complete,
-		Report:         report,
-		Hooks:          hookReport,
-		ProjectContext: projectContext,
-		SeededProfile:  profileStatus,
-		ProfileSeeds:   profileSeeds,
-		ConfigNotes:    configNotes,
+		State:           st,
+		Pending:         st.Setup.Pending,
+		Complete:        st.Setup.Complete,
+		Report:          report,
+		Hooks:           hookReport,
+		ProjectContext:  projectContext,
+		StrandedContext: strandedContext,
+		SeededProfile:   profileStatus,
+		ProfileSeeds:    profileSeeds,
+		ConfigNotes:     configNotes,
 	}, nil
 }
 
@@ -545,42 +561,115 @@ func preview(planned *plan.Plan) *apply.Report {
 	return report
 }
 
-func moveOwnedContext(project, oldDocs, newDocs string) (bool, error) {
+type projectContextMove struct {
+	oldPath    string
+	newPath    string
+	moved      bool
+	createdNew bool
+}
+
+func moveOwnedContext(project, oldDocs, newDocs string) (projectContextMove, error) {
 	oldRoot := strings.TrimSuffix(strings.TrimSpace(oldDocs), "/")
 	newRoot := strings.TrimSuffix(strings.TrimSpace(newDocs), "/")
 	if oldRoot == "" || newRoot == "" || oldRoot == newRoot {
-		return false, nil
+		return projectContextMove{}, nil
 	}
-	oldPath := oldRoot + "/project-context.md"
-	newPath := newRoot + "/project-context.md"
-	oldAbsolute, err := fsutil.SafeJoin(project, oldPath)
+	move := projectContextMove{
+		oldPath: oldRoot + "/project-context.md",
+		newPath: newRoot + "/project-context.md",
+	}
+	oldAbsolute, err := fsutil.SafeJoin(project, move.oldPath)
 	if err != nil {
-		return false, err
+		return projectContextMove{}, err
 	}
 	data, err := os.ReadFile(oldAbsolute)
 	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+		return projectContextMove{}, nil
 	}
 	if err != nil {
-		return false, err
+		return projectContextMove{}, err
 	}
-	newAbsolute, err := fsutil.SafeJoin(project, newPath)
+	newAbsolute, err := fsutil.SafeJoin(project, move.newPath)
 	if err != nil {
-		return false, err
+		return projectContextMove{}, err
 	}
 	if existing, readErr := os.ReadFile(newAbsolute); readErr == nil {
 		if string(existing) != string(data) {
-			return false, fmt.Errorf("commands: both %s and %s exist with different content; merge them before changing docs", oldPath, newPath)
+			return projectContextMove{}, fmt.Errorf("commands: both %s and %s exist with different content; merge them before changing docs", move.oldPath, move.newPath)
 		}
 	} else if !errors.Is(readErr, os.ErrNotExist) {
-		return false, readErr
-	} else if err := fsutil.WriteProjectFile(project, newPath, data); err != nil {
-		return false, err
+		return projectContextMove{}, readErr
+	} else {
+		if err := fsutil.WriteProjectFile(project, move.newPath, data); err != nil {
+			return projectContextMove{}, err
+		}
+		move.createdNew = true
 	}
-	if err := fsutil.RemoveProjectFile(project, oldPath); err != nil {
-		return false, err
+	if err := fsutil.RemoveProjectFile(project, move.oldPath); err != nil {
+		if move.createdNew {
+			_ = fsutil.RemoveProjectFile(project, move.newPath)
+		}
+		return projectContextMove{}, err
 	}
-	return true, nil
+	move.moved = true
+	return move, nil
+}
+
+func strandedProjectContext(manifest *state.Manifest, docsRoot string) string {
+	if manifest == nil {
+		return ""
+	}
+	docsRoot = strings.TrimSuffix(strings.TrimSpace(docsRoot), "/")
+	expected := ""
+	if docsRoot != "" {
+		expected = docsRoot + "/project-context.md"
+	}
+	var paths []string
+	for path, entry := range manifest.Files {
+		if entry.Layer != state.LayerOwned {
+			continue
+		}
+		if path != "project-context.md" && !strings.HasSuffix(path, "/project-context.md") {
+			continue
+		}
+		if path != expected {
+			paths = append(paths, path)
+		}
+	}
+	sort.Strings(paths)
+	if len(paths) == 0 {
+		return ""
+	}
+	return paths[0]
+}
+
+func rollbackContextMove(project string, move projectContextMove) error {
+	if !move.moved {
+		return nil
+	}
+	newAbsolute, err := fsutil.SafeJoin(project, move.newPath)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(newAbsolute)
+	if err != nil {
+		return err
+	}
+	oldAbsolute, err := fsutil.SafeJoin(project, move.oldPath)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(oldAbsolute); errors.Is(err, os.ErrNotExist) {
+		if err := fsutil.WriteProjectFile(project, move.oldPath, data); err != nil {
+			return err
+		}
+	}
+	if move.createdNew {
+		if err := fsutil.RemoveProjectFile(project, move.newPath); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func restoreManifest(project string, existing *state.Manifest) error {
