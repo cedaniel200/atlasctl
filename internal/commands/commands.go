@@ -49,10 +49,12 @@ var contentRoutes = []string{
 
 // seedOptions declares which adopter-owned files the command may seed: the
 // project context and the detected stack profile. Apply and configure never
-// seed; create and adopt seed only when the human did not choose a profile.
+// seed; create and adopt may. ProfileRequired makes an explicit --profile fail
+// clearly when neither the project nor the snapshot provides the file.
 type seedOptions struct {
-	ProjectContext bool
-	Profile        bool
+	ProjectContext  bool
+	Profile         bool
+	ProfileRequired bool
 }
 
 // Request is the input of create, adopt or configure.
@@ -240,7 +242,8 @@ func runLocked(request Request, seedOwned, lockHeld bool) (Result, error) {
 		return Result{}, err
 	}
 	seed := seedOptions{ProjectContext: seedOwned}
-	seed.Profile = request.Answers.Profile == ""
+	seed.Profile = seedOwned
+	seed.ProfileRequired = request.Answers.Profile != ""
 	return deploy(request.Project, request.Snapshot, existing, manifest, resolved.State, resolved.Strategy, resolved.Bundles, resolved.Preset, false, false, seed, lockHeld)
 }
 
@@ -275,6 +278,13 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		}
 		defer func() { _ = lock.Release() }()
 	}
+	movedContext := false
+	if existing != nil {
+		movedContext, err = moveOwnedContext(project, existing.Layout.Docs, st.Layout.Docs)
+		if err != nil {
+			return Result{}, err
+		}
+	}
 	stacksForSeed := st.Stacks
 	if len(stacksForSeed) == 0 && st.Profile != "" {
 		stacksForSeed = state.Stacks{{ID: st.Profile, Profile: st.Profile, Paths: []string{"."}}}
@@ -282,6 +292,11 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	seededProfiles, profileSeeds, err := seedStackProfiles(project, stacksForSeed, seed.Profile, selection.IDs)
 	if err != nil {
 		return Result{}, err
+	}
+	if seed.ProfileRequired {
+		if err := requireStackProfiles(project, selection.Snapshot, stacksForSeed); err != nil {
+			return Result{}, err
+		}
 	}
 	if len(seededProfiles) > 0 {
 		defer func() {
@@ -302,7 +317,7 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 		return Result{}, err
 	}
 	settleStackPending(project, &st)
-	owned, projectContext := ownedContent(project, selection.Snapshot, st.Layout.Docs, seed.ProjectContext)
+	owned, projectContext := ownedContent(project, selection.Snapshot, st.Layout.Docs, seed.ProjectContext || movedContext)
 	owned = append(owned, seededProfiles...)
 	configNotes, err := integrateHostConfig(project, selection.Snapshot, strategy, selection.IDs, &owned)
 	if err != nil {
@@ -450,6 +465,24 @@ func deploy(project, snapshotPath string, existing *state.State, manifest *state
 	}, nil
 }
 
+func requireStackProfiles(project string, snapshot *content.Snapshot, stacks state.Stacks) error {
+	for _, stack := range stacks {
+		_, ok, err := loadProfile(project, snapshot, stack.Profile)
+		if err != nil {
+			return err
+		}
+		if ok {
+			continue
+		}
+		path, pathErr := ProfilePath(stack.Profile)
+		if pathErr != nil {
+			return pathErr
+		}
+		return fmt.Errorf("commands: profile %q is missing: add %s or choose a profile detected from the project", stack.Profile, path)
+	}
+	return nil
+}
+
 func hostStackSpecs(project string, snapshot *content.Snapshot, st state.State) ([]host.Stack, error) {
 	specs := make([]host.Stack, 0, len(st.Stacks))
 	for _, stack := range st.Stacks {
@@ -510,6 +543,44 @@ func preview(planned *plan.Plan) *apply.Report {
 	}
 	report.Dropped = append(report.Dropped, planned.Dropped...)
 	return report
+}
+
+func moveOwnedContext(project, oldDocs, newDocs string) (bool, error) {
+	oldRoot := strings.TrimSuffix(strings.TrimSpace(oldDocs), "/")
+	newRoot := strings.TrimSuffix(strings.TrimSpace(newDocs), "/")
+	if oldRoot == "" || newRoot == "" || oldRoot == newRoot {
+		return false, nil
+	}
+	oldPath := oldRoot + "/project-context.md"
+	newPath := newRoot + "/project-context.md"
+	oldAbsolute, err := fsutil.SafeJoin(project, oldPath)
+	if err != nil {
+		return false, err
+	}
+	data, err := os.ReadFile(oldAbsolute)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	newAbsolute, err := fsutil.SafeJoin(project, newPath)
+	if err != nil {
+		return false, err
+	}
+	if existing, readErr := os.ReadFile(newAbsolute); readErr == nil {
+		if string(existing) != string(data) {
+			return false, fmt.Errorf("commands: both %s and %s exist with different content; merge them before changing docs", oldPath, newPath)
+		}
+	} else if !errors.Is(readErr, os.ErrNotExist) {
+		return false, readErr
+	} else if err := fsutil.WriteProjectFile(project, newPath, data); err != nil {
+		return false, err
+	}
+	if err := fsutil.RemoveProjectFile(project, oldPath); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func restoreManifest(project string, existing *state.Manifest) error {

@@ -535,3 +535,31 @@ func TestConfigureReportsDivergentPathsViaCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateInteractiveAcceptsPendingIdentity(t *testing.T) {
+	project := t.TempDir()
+	writeCLIFile(t, project, "go.mod", "module example\n")
+	input := "opencode\nes\n\n\n\nN/A\ndocs\n\ndev\n"
+	_, _, code := runProjectInteractive(t, project, input, "create")
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d", code, ExitOK)
+	}
+	written := cliState(t, project)
+	if written.Description != "" || written.Domain != "" {
+		t.Errorf("identity = %q/%q, want pending values", written.Description, written.Domain)
+	}
+	for _, id := range []string{"description", "domain"} {
+		if !containsPending(written.Setup.Pending, id) {
+			t.Errorf("pending = %v, want %s", written.Setup.Pending, id)
+		}
+	}
+}
+
+func containsPending(pending []string, id string) bool {
+	for _, value := range pending {
+		if value == id {
+			return true
+		}
+	}
+	return false
+}

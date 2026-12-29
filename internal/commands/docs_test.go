@@ -61,6 +61,82 @@ func TestCreateWithDocumentationLayoutRelocatesDocs(t *testing.T) {
 	}
 }
 
+func TestConfigureMovesOwnedProjectContextWhenDocsChange(t *testing.T) {
+	project := t.TempDir()
+	snapshot := docsSnapshot(t)
+	createRequest := request(t, project, setup.Answers{
+		Host: "opencode", Name: "doc-app", Description: "Doc app", Domain: "Testing",
+		BasePackage: "N/A", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+	})
+	createRequest.Snapshot = snapshot
+	if _, err := Create(createRequest); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	const adopted = "# Context\n\nAdopter-specific rules.\n"
+	writeProjectFile(t, project, "docs/project-context.md", adopted)
+
+	configureRequest := request(t, project, setup.Answers{Docs: "documentation"})
+	configureRequest.Snapshot = snapshot
+	if _, err := Configure(configureRequest); err != nil {
+		t.Fatalf("Configure() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, "docs", "project-context.md")); !os.IsNotExist(err) {
+		t.Errorf("old project context still exists: %v", err)
+	}
+	if got := readProjectFile(t, project, "documentation/project-context.md"); got != adopted {
+		t.Errorf("new project context = %q, want the adopter content", got)
+	}
+	agents := readProjectFile(t, project, "AGENTS.md")
+	if !strings.Contains(agents, "documentation/project-context.md") {
+		t.Errorf("AGENTS.md = %q, want the relocated reference", agents)
+	}
+	entry, ok := readManifestFile(t, project, "documentation/project-context.md")
+	if !ok || entry.Layer != state.LayerOwned {
+		t.Errorf("new context entry = %+v, want owned", entry)
+	}
+	if _, ok := readManifestFile(t, project, "docs/project-context.md"); ok {
+		t.Error("old project context entry was not dropped")
+	}
+	report, err := Check(CheckRequest{Project: project, Snapshot: snapshot})
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if report.ContextMissing != "" {
+		t.Errorf("context missing = %q, want none after the move", report.ContextMissing)
+	}
+}
+
+func TestCheckAndDoctorReportMissingProjectContext(t *testing.T) {
+	project := t.TempDir()
+	snapshot := docsSnapshot(t)
+	req := request(t, project, setup.Answers{
+		Host: "opencode", Name: "doc-app", Description: "Doc app", Domain: "Testing",
+		BasePackage: "N/A", Docs: "docs", NoDecisions: true, Bundles: []string{"dev"},
+	})
+	req.Snapshot = snapshot
+	if _, err := Create(req); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if err := os.Remove(filepath.Join(project, "docs", "project-context.md")); err != nil {
+		t.Fatalf("Remove(project-context) error = %v", err)
+	}
+
+	check, err := Check(CheckRequest{Project: project, Snapshot: snapshot})
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if check.ContextMissing != "docs/project-context.md" || check.Recommendations == 0 {
+		t.Errorf("check = %+v, want the missing project context", check)
+	}
+	doctor, err := Doctor(DoctorRequest{Project: project, Snapshot: snapshot, Getenv: emptyEnv})
+	if err != nil {
+		t.Fatalf("Doctor() error = %v", err)
+	}
+	if doctor.ContextMissing != "docs/project-context.md" || doctor.NextAction != "apply" {
+		t.Errorf("doctor = %+v, want the missing context and next apply", doctor)
+	}
+}
+
 func TestCreateWithoutDocsRouteOmitsHarnessDocs(t *testing.T) {
 	project := t.TempDir()
 	req := request(t, project, setup.Answers{

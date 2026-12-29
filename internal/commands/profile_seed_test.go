@@ -109,6 +109,47 @@ func TestCreatePreservesExistingDetectedProfile(t *testing.T) {
 	}
 }
 
+func TestCreateSeedsExplicitDetectedProfile(t *testing.T) {
+	project := t.TempDir()
+	writeProjectFile(t, project, "go.mod", "module example\n")
+	answers := fullStackAnswers()
+	answers.Profile = "go"
+	req := request(t, project, answers)
+	req.Snapshot = stackSnapshot(t)
+
+	result, err := Create(req)
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if result.SeededProfile != "created" {
+		t.Errorf("SeededProfile = %q, want created", result.SeededProfile)
+	}
+	if got := readProjectFile(t, project, ".atlas/profiles/go.yaml"); !strings.Contains(got, `language: "Go"`) {
+		t.Errorf("profile = %q, want the detected Go profile", got)
+	}
+	if got := readProjectFile(t, project, "AGENTS.md"); !strings.Contains(got, "Go") {
+		t.Errorf("AGENTS.md = %q, want the detected profile", got)
+	}
+}
+
+func TestCreateWithMissingExplicitProfileFailsClearly(t *testing.T) {
+	project := t.TempDir()
+	answers := fullStackAnswers()
+	answers.Profile = "custom"
+	req := request(t, project, answers)
+	req.Snapshot = stackSnapshot(t)
+
+	_, err := Create(req)
+	if err == nil {
+		t.Fatal("Create() error = nil, want the missing profile error")
+	}
+	for _, want := range []string{`profile "custom" is missing`, ".atlas/profiles/custom.yaml"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %q, want %q", err, want)
+		}
+	}
+}
+
 func TestCreateDoesNotSeedWithExplicitProfile(t *testing.T) {
 	project := t.TempDir()
 	writeProjectFile(t, project, "go.mod", "module example\n")
@@ -286,14 +327,13 @@ func TestCreateRemovesSeededProfileWhenPlaceholdersFail(t *testing.T) {
 	writeProjectFile(t, project, "go.mod", "module example\n")
 	snapshot := t.TempDir()
 	writeProjectFile(t, snapshot, "dev/bundle.json", `{"id":"dev","version":"0.6.0","requires":[]}`)
-	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{ONE_LINE_DESCRIPTION}}\n\n{{STACK_SUMMARY}}\n")
+	writeProjectFile(t, snapshot, "dev/AGENTS.md", "# {{PROJECT_NAME}}\n\n{{NOPE}}\n")
 
 	answers := fullStackAnswers()
-	answers.Description = ""
 	req := request(t, project, answers)
 	req.Snapshot = snapshot
-	if _, err := Create(req); err == nil || !strings.Contains(err.Error(), "ONE_LINE_DESCRIPTION") {
-		t.Fatalf("Create() error = %v, want the missing description", err)
+	if _, err := Create(req); err == nil || !strings.Contains(err.Error(), "unknown placeholder") {
+		t.Fatalf("Create() error = %v, want the unknown placeholder", err)
 	}
 	if _, err := os.Stat(filepath.Join(project, ".atlas", "profiles", "go.yaml")); !os.IsNotExist(err) {
 		t.Errorf("the seeded profile survived a failed create: %v", err)

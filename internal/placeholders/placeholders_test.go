@@ -69,12 +69,15 @@ func TestResolveRejectsUnknownMarker(t *testing.T) {
 	}
 }
 
-func TestResolveRejectsMissingRequiredValue(t *testing.T) {
+func TestResolveRendersPendingDescriptionAsTBD(t *testing.T) {
 	context := testContext()
 	context.Description = ""
-	_, err := Resolve([]byte("{{ONE_LINE_DESCRIPTION}}"), "AGENTS.md", context)
-	if err == nil || !strings.Contains(err.Error(), "ONE_LINE_DESCRIPTION") {
-		t.Fatalf("Resolve() error = %v, want missing marker", err)
+	output, err := Resolve([]byte("{{ONE_LINE_DESCRIPTION}}"), "AGENTS.md", context)
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if string(output) != "TBD" {
+		t.Errorf("Resolve() = %q, want TBD", output)
 	}
 }
 

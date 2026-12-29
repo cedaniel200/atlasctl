@@ -30,6 +30,14 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 		return ExitError
 	}
 
+	if report.NotConfigured {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckTitle, nil))
+		if report.Lock.Exists {
+			fmt.Fprintln(env.Stdout, lockLine(catalog, report.Lock))
+		}
+		fmt.Fprintln(env.Stderr, catalog.T(MsgCheckNotConfigured, nil))
+		return ExitUsage
+	}
 	if report.MigrationRequired {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckTitle, nil))
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckMigrationRequired, nil))
@@ -48,6 +56,9 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 	}
 	if report.Lock.Exists {
 		fmt.Fprintln(env.Stdout, lockLine(catalog, report.Lock))
+	}
+	if report.VersionError != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckVersionError, map[string]string{"error": report.VersionError}))
 	}
 	if report.OverrideError != "" {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckOverrideError, map[string]string{"error": report.OverrideError}))
@@ -77,6 +88,9 @@ func runCheck(options options, env Env, catalog i18n.Catalog) int {
 	fmt.Fprintln(env.Stdout, hooksLine(catalog, report.Hooks))
 	fmt.Fprintln(env.Stdout, specLine(catalog, report.Spec))
 	fmt.Fprintln(env.Stdout, layoutLine(catalog, report.Layout.Docs, report.Layout.Decisions))
+	if report.ContextMissing != "" {
+		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckContextMissing, map[string]string{"path": report.ContextMissing}))
+	}
 
 	if report.Recommendations == 0 {
 		fmt.Fprintln(env.Stdout, catalog.T(MsgCheckSummaryOK, nil))
