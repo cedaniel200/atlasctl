@@ -31,6 +31,9 @@ var facadeCommands = []string{
 	"adopt",
 	"apply",
 	"check",
+	"validate",
+	"archive",
+	"sync",
 	"doctor",
 	"migrate",
 	"configure",
@@ -87,6 +90,12 @@ func Run(args []string, env Env) int {
 		return runApply(options, env, catalog)
 	case "check":
 		return runCheck(options, env, catalog)
+	case "validate":
+		return runValidate(options, env, catalog)
+	case "archive":
+		return runArchive(options, env, catalog)
+	case "sync":
+		return runSync(options, env, catalog)
 	case "doctor":
 		return runDoctor(options, env, catalog)
 	case "migrate":
