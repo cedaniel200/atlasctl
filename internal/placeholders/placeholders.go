@@ -20,6 +20,16 @@ type Stack struct {
 	Loaded    bool
 }
 
+// Layout carries the declared project routes. An empty value means the route
+// is absent from the project declaration.
+type Layout struct {
+	Docs       string
+	Decisions  string
+	Specs      string
+	Changes    string
+	SpecEngine string
+}
+
 // Context carries the project answers and profile data that feed the
 // placeholders.
 type Context struct {
@@ -33,6 +43,7 @@ type Context struct {
 	ArchitectureNotes   string
 	Preferences         map[string]string
 	Tools               map[string]string
+	Layout              Layout
 	Stacks              []Stack
 	ProfileID           string
 	Profile             profile.Data
@@ -53,6 +64,8 @@ var known = map[string]bool{
 	"STACK_CONTEXT": true, "METRICS_PATH": true, "DO_NOT_TOUCH": true, "MEMORY": true,
 	"TOOL-LIBS-RESEARCH": true, "TOOL-MEMORY": true, "TOOL-BROWSER": true, "TOOL-ISSUES": true,
 	"OPENSPEC_COMMANDS_POLICY": true, "ORCHESTRATION_POLICY": true, "TBD_ITEMS": true,
+	"DOCS_PATH": true, "CONTEXT_PATH": true, "DECISIONS_PATH": true,
+	"SPECS_PATH": true, "CHANGES_PATH": true, "DOCUMENT_MAP_TABLE": true,
 }
 
 // Resolve replaces every {{PLACEHOLDER}} in content. An unknown or missing
@@ -157,6 +170,18 @@ func (c Context) value(token string) (string, error) {
 		return policy(c.Preferences, "openspec_commands", "ask"), nil
 	case "ORCHESTRATION_POLICY":
 		return policy(c.Preferences, "orchestration", "orchestrated"), nil
+	case "DOCS_PATH":
+		return optional(layoutPath(c.Layout.Docs)), nil
+	case "CONTEXT_PATH":
+		return c.contextPath(), nil
+	case "DECISIONS_PATH":
+		return optional(layoutPath(c.Layout.Decisions)), nil
+	case "SPECS_PATH":
+		return optional(layoutPath(c.Layout.Specs)), nil
+	case "CHANGES_PATH":
+		return optional(layoutPath(c.Layout.Changes)), nil
+	case "DOCUMENT_MAP_TABLE":
+		return c.documentMapTable(), nil
 	case "MEMORY":
 		return optional(preference(c.Preferences, "memory")), nil
 	case "TOOL-LIBS-RESEARCH":
@@ -350,6 +375,45 @@ func (c Context) stacksTable() string {
 		out.WriteString("| " + strings.Join(cells, " | ") + " |\n")
 	}
 	return strings.TrimSuffix(out.String(), "\n")
+}
+
+func layoutPath(value string) string {
+	return strings.TrimSuffix(strings.TrimSpace(value), "/")
+}
+
+func (c Context) contextPath() string {
+	docs := layoutPath(c.Layout.Docs)
+	if docs == "" {
+		return "N/A"
+	}
+	return docs + "/project-context.md"
+}
+
+// documentMapTable renders the per-mode artifact map: every route comes from
+// the project declaration and an absent route is N/A, never an assumed path.
+func (c Context) documentMapTable() string {
+	docs := optional(layoutPath(c.Layout.Docs))
+	decisions := optional(layoutPath(c.Layout.Decisions))
+	specs := optional(layoutPath(c.Layout.Specs))
+	changes := layoutPath(c.Layout.Changes)
+	context := "N/A"
+	if docs != "N/A" {
+		context = docs + "/project-context.md"
+	}
+	changesCell := "`N/A`"
+	if changes != "" {
+		changesCell = "`" + changes + "/<change>/`"
+	}
+	rows := []string{
+		"| Artifact | With a spec engine | Without a spec engine |",
+		"|---|---|---|",
+		"| Behavior specifications | `" + specs + "` | N/A — no specs directory |",
+		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | " + changesCell + " | " + changesCell + " |",
+		"| Durable decisions | `" + decisions + "` | `" + decisions + "` |",
+		"| Project context | `" + context + "` | `" + context + "` |",
+		"| Documentation | `" + docs + "` | `" + docs + "` |",
+	}
+	return strings.Join(rows, "\n")
 }
 
 func (c Context) stackContext() string {

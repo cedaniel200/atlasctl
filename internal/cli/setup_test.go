@@ -742,3 +742,113 @@ func TestToolFlagUsageErrorsViaCLI(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateDerivesSpecLayoutFromOpenSpecViaCLI(t *testing.T) {
+	project := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(project, "openspec"), 0o755); err != nil {
+		t.Fatalf("MkdirAll(openspec) error = %v", err)
+	}
+	_, stderr, code := runProject(t, project,
+		"--lang", "en", "create",
+		"--host", "opencode", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+	)
+	if code != ExitOK {
+		t.Fatalf("exit code = %d, want %d: %s", code, ExitOK, stderr)
+	}
+	written := cliState(t, project)
+	if written.SpecEngine.ID != "openspec" {
+		t.Errorf("spec engine = %+v, want openspec", written.SpecEngine)
+	}
+	if written.Layout.Specs == nil || *written.Layout.Specs != "openspec/specs" {
+		t.Errorf("specs = %v, want openspec/specs", written.Layout.Specs)
+	}
+	if written.Layout.Changes == nil || *written.Layout.Changes != "openspec/changes" {
+		t.Errorf("changes = %v, want openspec/changes", written.Layout.Changes)
+	}
+}
+
+func TestCreateAndConfigureSpecLayoutFlagsViaCLI(t *testing.T) {
+	project := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(project, "openspec"), 0o755); err != nil {
+		t.Fatalf("MkdirAll(openspec) error = %v", err)
+	}
+	_, stderr, code := runProject(t, project,
+		"--lang", "en", "create",
+		"--host", "opencode", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+		"--specs", "specs", "--changes", "work/changes",
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, stderr)
+	}
+	written := cliState(t, project)
+	if written.Layout.Specs == nil || *written.Layout.Specs != "specs" {
+		t.Errorf("specs = %v, want the --specs override", written.Layout.Specs)
+	}
+	if written.Layout.Changes == nil || *written.Layout.Changes != "work/changes" {
+		t.Errorf("changes = %v, want the --changes override", written.Layout.Changes)
+	}
+
+	_, stderr, code = runProject(t, project,
+		"--lang", "en", "configure", "--specs", "openspec/specs", "--changes", "openspec/changes",
+	)
+	if code != ExitOK {
+		t.Fatalf("configure exit code = %d, want %d: %s", code, ExitOK, stderr)
+	}
+	updated := cliState(t, project)
+	if updated.Layout.Specs == nil || *updated.Layout.Specs != "openspec/specs" {
+		t.Errorf("specs = %v, want the configure override", updated.Layout.Specs)
+	}
+	if updated.Layout.Changes == nil || *updated.Layout.Changes != "openspec/changes" {
+		t.Errorf("changes = %v, want the configure override", updated.Layout.Changes)
+	}
+}
+
+func TestCreateSpecFlagsRequireValuesViaCLI(t *testing.T) {
+	for _, flag := range []string{"--specs", "--changes"} {
+		t.Run(flag, func(t *testing.T) {
+			project := t.TempDir()
+			_, stderr, code := runProject(t, project, "create", "--host", "opencode", flag)
+			if code != ExitUsage {
+				t.Errorf("exit code = %d, want %d", code, ExitUsage)
+			}
+			want := message(i18n.English, MsgMissingFlagValue, map[string]string{"flag": flag})
+			if !strings.Contains(stderr, want) {
+				t.Errorf("stderr = %q, want %q", stderr, want)
+			}
+			if _, err := os.Stat(filepath.Join(project, ".atlas")); !os.IsNotExist(err) {
+				t.Errorf(".atlas was created on a usage error: %v", err)
+			}
+		})
+	}
+}
+
+func TestConfigureSwitchingToNoneClearsSpecsViaCLI(t *testing.T) {
+	project := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(project, "openspec"), 0o755); err != nil {
+		t.Fatalf("MkdirAll(openspec) error = %v", err)
+	}
+	_, stderr, code := runProject(t, project,
+		"--lang", "en", "create",
+		"--host", "opencode", "--docs", "docs", "--no-decisions", "--bundle", "dev",
+	)
+	if code != ExitOK {
+		t.Fatalf("create exit code = %d, want %d: %s", code, ExitOK, stderr)
+	}
+	st := cliState(t, project)
+	if st.Layout.Specs == nil {
+		t.Fatal("specs is nil after creating an openspec project")
+	}
+	st.SpecEngine = state.SpecEngine{ID: "none"}
+	if err := state.Save(filepath.Join(project, ".atlas", "state.json"), st); err != nil {
+		t.Fatalf("state.Save() error = %v", err)
+	}
+
+	_, stderr, code = runProject(t, project, "--lang", "en", "configure")
+	if code != ExitOK {
+		t.Fatalf("configure exit code = %d, want %d: %s", code, ExitOK, stderr)
+	}
+	updated := cliState(t, project)
+	if updated.Layout.Specs != nil {
+		t.Errorf("specs = %v, want absent after switching to none", *updated.Layout.Specs)
+	}
+}

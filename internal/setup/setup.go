@@ -34,6 +34,8 @@ type Answers struct {
 	NoDocs          bool
 	Decisions       string
 	NoDecisions     bool
+	Specs           string
+	Changes         string
 	Bundles         []string
 	Preset          string
 	Profile         string
@@ -112,10 +114,14 @@ func Resolve(request Request) (Result, error) {
 	if err := resolveStacks(request, &resolved, pending); err != nil {
 		return Result{}, err
 	}
+	resolved.SpecEngine = resolveSpecEngine(request.Project, request.Existing)
 	if err := resolveDocs(request, &resolved, pending); err != nil {
 		return Result{}, err
 	}
 	if err := resolveDecisions(request, &resolved, pending); err != nil {
+		return Result{}, err
+	}
+	if err := resolveSpecLayout(request, &resolved); err != nil {
 		return Result{}, err
 	}
 	if err := resolveTools(request, &resolved); err != nil {
@@ -125,7 +131,6 @@ func Resolve(request Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	resolved.SpecEngine = resolveSpecEngine(request.Project, request.Existing)
 
 	ordered := sortPending(pending)
 	resolved.Setup = state.Setup{Complete: len(ordered) == 0, Pending: ordered}

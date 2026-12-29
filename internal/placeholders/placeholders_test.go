@@ -170,3 +170,94 @@ func TestResolveRejectsUnknownToolPlaceholder(t *testing.T) {
 		t.Errorf("error = %q, want the unknown token", err)
 	}
 }
+
+func TestResolveLayoutPathsFromDeclaration(t *testing.T) {
+	context := testContext()
+	context.Layout = Layout{
+		Docs: "documentation/", Decisions: "adr", Specs: "openspec/specs",
+		Changes: "openspec/changes", SpecEngine: "openspec",
+	}
+	input := []byte("{{DOCS_PATH}}|{{CONTEXT_PATH}}|{{DECISIONS_PATH}}|{{SPECS_PATH}}|{{CHANGES_PATH}}")
+	output, err := Resolve(input, "AGENTS.md", context)
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	want := "documentation|documentation/project-context.md|adr|openspec/specs|openspec/changes"
+	if string(output) != want {
+		t.Errorf("Resolve() = %q, want %q", output, want)
+	}
+}
+
+func TestResolveAbsentLayoutPathsAreNA(t *testing.T) {
+	context := testContext()
+	input := []byte("{{DOCS_PATH}}|{{CONTEXT_PATH}}|{{DECISIONS_PATH}}|{{SPECS_PATH}}|{{CHANGES_PATH}}")
+	output, err := Resolve(input, "AGENTS.md", context)
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	want := "N/A|N/A|N/A|N/A|N/A"
+	if string(output) != want {
+		t.Errorf("Resolve() = %q, want %q", output, want)
+	}
+}
+
+func TestDocumentMapTableShowsBothModes(t *testing.T) {
+	context := testContext()
+	context.Layout = Layout{
+		Docs: "docs", Decisions: "adr", Specs: "openspec/specs",
+		Changes: "openspec/changes", SpecEngine: "openspec",
+	}
+	output, err := Resolve([]byte("{{DOCUMENT_MAP_TABLE}}"), "AGENTS.md", context)
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	want := strings.Join([]string{
+		"| Artifact | With a spec engine | Without a spec engine |",
+		"|---|---|---|",
+		"| Behavior specifications | `openspec/specs` | N/A — no specs directory |",
+		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | `openspec/changes/<change>/` | `openspec/changes/<change>/` |",
+		"| Durable decisions | `adr` | `adr` |",
+		"| Project context | `docs/project-context.md` | `docs/project-context.md` |",
+		"| Documentation | `docs` | `docs` |",
+	}, "\n")
+	if string(output) != want {
+		t.Errorf("table = %q, want %q", output, want)
+	}
+}
+
+func TestDocumentMapTableWithoutRoutesUsesNA(t *testing.T) {
+	context := testContext()
+	context.Layout = Layout{SpecEngine: "none"}
+	output, err := Resolve([]byte("{{DOCUMENT_MAP_TABLE}}"), "AGENTS.md", context)
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	for _, want := range []string{
+		"| Behavior specifications | `N/A` | N/A — no specs directory |",
+		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | `N/A` | `N/A` |",
+		"| Durable decisions | `N/A` | `N/A` |",
+		"| Project context | `N/A` | `N/A` |",
+		"| Documentation | `N/A` | `N/A` |",
+	} {
+		if !strings.Contains(string(output), want) {
+			t.Errorf("table = %q, want %q", output, want)
+		}
+	}
+}
+
+func TestDocumentMapTableWithNoneEngineKeepsChanges(t *testing.T) {
+	context := testContext()
+	context.Layout = Layout{Docs: "docs", Changes: "changes", SpecEngine: "none"}
+	output, err := Resolve([]byte("{{DOCUMENT_MAP_TABLE}}"), "AGENTS.md", context)
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	for _, want := range []string{
+		"| Behavior specifications | `N/A` | N/A — no specs directory |",
+		"| Change and evidence (`proposal`, `design`, `adr`, `tasks`, reports) | `changes/<change>/` | `changes/<change>/` |",
+	} {
+		if !strings.Contains(string(output), want) {
+			t.Errorf("table = %q, want %q", output, want)
+		}
+	}
+}

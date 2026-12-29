@@ -304,11 +304,14 @@ type Language struct {
 	Agent string `json:"agent"`
 }
 
-// Layout declares where the project keeps its documentation and decisions. A
-// nil Decisions means the project has no decisions directory.
+// Layout declares where the project keeps its documentation, decisions and
+// specification-engine paths. A nil pointer means the route is absent: the
+// project has no decisions directory, no specs directory or no changes path.
 type Layout struct {
 	Docs      string  `json:"docs"`
 	Decisions *string `json:"decisions"`
+	Specs     *string `json:"specs"`
+	Changes   *string `json:"changes"`
 }
 
 // Hooks records whether the Git hooks are installed.

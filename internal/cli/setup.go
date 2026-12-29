@@ -170,6 +170,18 @@ func parseSetupArgs(args []string) (setup.Answers, string, *usageError) {
 				return answers, snapshot, err
 			}
 			answers.Decisions, index = value, next
+		case matchesFlag(arg, "--specs"):
+			value, next, err := flagValue(args, index, "--specs")
+			if err != nil {
+				return answers, snapshot, err
+			}
+			answers.Specs, index = value, next
+		case matchesFlag(arg, "--changes"):
+			value, next, err := flagValue(args, index, "--changes")
+			if err != nil {
+				return answers, snapshot, err
+			}
+			answers.Changes, index = value, next
 		case matchesFlag(arg, "--bundle"):
 			value, next, err := flagValue(args, index, "--bundle")
 			if err != nil {

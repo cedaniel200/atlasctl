@@ -279,3 +279,48 @@ func TestLoadV2AcceptsLegacyStackStrings(t *testing.T) {
 		}
 	}
 }
+
+func TestLayoutSpecsAndChangesRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".atlas", "state.json")
+	specs, changes := "openspec/specs", "openspec/changes"
+	original := sampleState(t)
+	original.Layout.Specs = &specs
+	original.Layout.Changes = &changes
+	if err := Save(path, original); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if loaded.Layout.Specs == nil || *loaded.Layout.Specs != specs {
+		t.Errorf("specs = %v, want %q", loaded.Layout.Specs, specs)
+	}
+	if loaded.Layout.Changes == nil || *loaded.Layout.Changes != changes {
+		t.Errorf("changes = %v, want %q", loaded.Layout.Changes, changes)
+	}
+}
+
+func TestLayoutAbsentSpecsAndChangesSerializeAsNull(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".atlas", "state.json")
+	if err := Save(path, &State{SchemaVersion: SchemaVersion}); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v", err)
+	}
+	layout, ok := doc["layout"].(map[string]any)
+	if !ok {
+		t.Fatalf("layout = %v, want an object", doc["layout"])
+	}
+	for _, key := range []string{"decisions", "specs", "changes"} {
+		if value, present := layout[key]; !present || value != nil {
+			t.Errorf("layout.%s = %v (present %t), want an explicit null", key, value, present)
+		}
+	}
+}
